@@ -1,0 +1,6 @@
+requests>=2.32
+beautifulsoup4>=4.12
+Pillow>=10
+pytesseract>=0.3.10        # also install the Tesseract program itself, see README
+lingua-language-detector>=2.0
+# optional, better name-finding:  pip install spacy && python -m spacy download en_core_web_sm

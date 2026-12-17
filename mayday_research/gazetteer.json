@@ -1,0 +1,963 @@
+{
+ "person": [
+  {
+   "name": "Martin Luther",
+   "hint": "reformer",
+   "aliases": [
+    "Luther",
+    "Dr. Luther"
+   ]
+  },
+  {
+   "name": "John Calvin",
+   "hint": "theologian",
+   "aliases": [
+    "Calvin",
+    "Jean Calvin"
+   ]
+  },
+  {
+   "name": "Philip Melanchthon",
+   "hint": "reformer",
+   "aliases": [
+    "Melanchthon",
+    "Melancthon"
+   ]
+  },
+  {
+   "name": "Huldrych Zwingli",
+   "hint": "reformer",
+   "aliases": [
+    "Zwingli",
+    "Ulrich Zwingli"
+   ]
+  },
+  {
+   "name": "John Knox",
+   "hint": "reformer",
+   "aliases": []
+  },
+  {
+   "name": "Thomas Cranmer",
+   "hint": "archbishop",
+   "aliases": [
+    "Cranmer"
+   ]
+  },
+  {
+   "name": "Henry VIII",
+   "hint": "king",
+   "aliases": [
+    "Henry VIII of England"
+   ]
+  },
+  {
+   "name": "Ignatius of Loyola",
+   "hint": "Jesuit",
+   "aliases": [
+    "Loyola",
+    "St. Ignatius"
+   ]
+  },
+  {
+   "name": "Pope Leo X",
+   "hint": "pope",
+   "aliases": [
+    "Leo X"
+   ]
+  },
+  {
+   "name": "Charles V, Holy Roman Emperor",
+   "hint": "emperor",
+   "aliases": [
+    "Charles V",
+    "Emperor Charles V"
+   ]
+  },
+  {
+   "name": "Erasmus",
+   "hint": "humanist",
+   "aliases": [
+    "Desiderius Erasmus",
+    "Erasmus of Rotterdam"
+   ]
+  },
+  {
+   "name": "Jan Hus",
+   "hint": "reformer",
+   "aliases": [
+    "John Huss",
+    "Jan Huss"
+   ]
+  },
+  {
+   "name": "John Wycliffe",
+   "hint": "theologian",
+   "aliases": [
+    "Wycliffe"
+   ]
+  },
+  {
+   "name": "William Tyndale",
+   "hint": "translator",
+   "aliases": [
+    "Tyndale"
+   ]
+  },
+  {
+   "name": "Thomas More",
+   "hint": "statesman",
+   "aliases": [
+    "Sir Thomas More"
+   ]
+  },
+  {
+   "name": "Frederick III, Elector of Saxony",
+   "hint": "elector",
+   "aliases": [
+    "Frederick the Wise"
+   ]
+  },
+  {
+   "name": "Katharina von Bora",
+   "hint": "wife of Martin Luther",
+   "aliases": [
+    "Katharina Luther"
+   ]
+  },
+  {
+   "name": "Johann Tetzel",
+   "hint": "friar",
+   "aliases": [
+    "Tetzel"
+   ]
+  },
+  {
+   "name": "Thomas Müntzer",
+   "hint": "theologian",
+   "aliases": [
+    "Thomas Muntzer",
+    "Müntzer"
+   ]
+  },
+  {
+   "name": "Menno Simons",
+   "hint": "Anabaptist",
+   "aliases": []
+  },
+  {
+   "name": "Theodore Beza",
+   "hint": "theologian",
+   "aliases": [
+    "Beza"
+   ]
+  },
+  {
+   "name": "Johannes Gutenberg",
+   "hint": "printer",
+   "aliases": [
+    "Gutenberg"
+   ]
+  },
+  {
+   "name": "Gustavus Adolphus",
+   "hint": "king of Sweden",
+   "aliases": [
+    "Gustavus Adolphus of Sweden",
+    "Gustav II Adolf",
+    "Gustav Adolf"
+   ]
+  },
+  {
+   "name": "Albrecht von Wallenstein",
+   "hint": "general",
+   "aliases": [
+    "Wallenstein"
+   ]
+  },
+  {
+   "name": "Johann Tserclaes, Count of Tilly",
+   "hint": "general",
+   "aliases": [
+    "Tilly"
+   ]
+  },
+  {
+   "name": "Cardinal Richelieu",
+   "hint": "cardinal",
+   "aliases": [
+    "Richelieu"
+   ]
+  },
+  {
+   "name": "Elizabeth I",
+   "hint": "queen of England",
+   "aliases": [
+    "Queen Elizabeth I"
+   ]
+  },
+  {
+   "name": "Mary I of England",
+   "hint": "queen",
+   "aliases": [
+    "Bloody Mary"
+   ]
+  },
+  {
+   "name": "Oliver Cromwell",
+   "hint": "Lord Protector",
+   "aliases": [
+    "Cromwell"
+   ]
+  },
+  {
+   "name": "Pope Gregory XIII",
+   "hint": "pope",
+   "aliases": [
+    "Gregory XIII"
+   ]
+  },
+  {
+   "name": "Pope Pius V",
+   "hint": "pope",
+   "aliases": [
+    "Pius V"
+   ]
+  },
+  {
+   "name": "Johann Sebastian Bach",
+   "hint": "composer",
+   "aliases": [
+    "J.S. Bach",
+    "Bach"
+   ]
+  },
+  {
+   "name": "Nicolaus Copernicus",
+   "hint": "astronomer",
+   "aliases": [
+    "Copernicus"
+   ]
+  },
+  {
+   "name": "Galileo Galilei",
+   "hint": "astronomer",
+   "aliases": [
+    "Galileo"
+   ]
+  },
+  {
+   "name": "Johannes Kepler",
+   "hint": "astronomer",
+   "aliases": [
+    "Kepler"
+   ]
+  },
+  {
+   "name": "Tycho Brahe",
+   "hint": "astronomer",
+   "aliases": []
+  },
+  {
+   "name": "Isaac Newton",
+   "hint": "physicist",
+   "aliases": [
+    "Newton",
+    "Sir Isaac Newton"
+   ]
+  },
+  {
+   "name": "Archimedes",
+   "hint": "mathematician",
+   "aliases": []
+  },
+  {
+   "name": "Francis Bacon",
+   "hint": "philosopher",
+   "aliases": []
+  },
+  {
+   "name": "John Dee",
+   "hint": "occultist",
+   "aliases": [
+    "Dr. Dee"
+   ]
+  },
+  {
+   "name": "Paracelsus",
+   "hint": "physician",
+   "aliases": []
+  },
+  {
+   "name": "Jakob Böhme",
+   "hint": "mystic",
+   "aliases": [
+    "Jacob Boehme",
+    "Jakob Boehme"
+   ]
+  },
+  {
+   "name": "Adam Weishaupt",
+   "hint": "Illuminati",
+   "aliases": [
+    "Weishaupt"
+   ]
+  },
+  {
+   "name": "Mao Zedong",
+   "hint": "Chinese communist",
+   "aliases": [
+    "Mao Tse-tung",
+    "Chairman Mao"
+   ]
+  },
+  {
+   "name": "Karl Marx",
+   "hint": "philosopher",
+   "aliases": [
+    "Marx"
+   ]
+  },
+  {
+   "name": "Vladimir Lenin",
+   "hint": "revolutionary",
+   "aliases": [
+    "Lenin"
+   ]
+  },
+  {
+   "name": "Augustine of Hippo",
+   "hint": "theologian",
+   "aliases": [
+    "St. Augustine",
+    "Saint Augustine"
+   ]
+  },
+  {
+   "name": "Thomas Aquinas",
+   "hint": "theologian",
+   "aliases": [
+    "Aquinas"
+   ]
+  },
+  {
+   "name": "Benedict of Nursia",
+   "hint": "saint",
+   "aliases": [
+    "St. Benedict"
+   ]
+  },
+  {
+   "name": "Francis of Assisi",
+   "hint": "saint",
+   "aliases": [
+    "St. Francis"
+   ]
+  },
+  {
+   "name": "Dante Alighieri",
+   "hint": "poet",
+   "aliases": [
+    "Dante"
+   ]
+  },
+  {
+   "name": "Nostradamus",
+   "hint": "seer",
+   "aliases": []
+  },
+  {
+   "name": "Christopher Columbus",
+   "hint": "explorer",
+   "aliases": [
+    "Columbus"
+   ]
+  },
+  {
+   "name": "Ferdinand Magellan",
+   "hint": "explorer",
+   "aliases": [
+    "Magellan"
+   ]
+  }
+ ],
+ "place": [
+  {
+   "name": "Wittenberg",
+   "hint": "Germany",
+   "aliases": [
+    "Lutherstadt Wittenberg"
+   ]
+  },
+  {
+   "name": "Augsburg",
+   "hint": "Bavaria",
+   "aliases": []
+  },
+  {
+   "name": "Worms",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Geneva",
+   "hint": "Switzerland",
+   "aliases": []
+  },
+  {
+   "name": "Zürich",
+   "hint": "Switzerland",
+   "aliases": [
+    "Zurich"
+   ]
+  },
+  {
+   "name": "Rome",
+   "hint": "Italy",
+   "aliases": []
+  },
+  {
+   "name": "Trento",
+   "hint": "Italy",
+   "aliases": [
+    "Trent"
+   ]
+  },
+  {
+   "name": "Lützen",
+   "hint": "Germany",
+   "aliases": [
+    "Lutzen",
+    "Luetzen"
+   ]
+  },
+  {
+   "name": "Magdeburg",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Prague",
+   "hint": "Czech",
+   "aliases": []
+  },
+  {
+   "name": "Münster",
+   "hint": "Germany",
+   "aliases": [
+    "Munster"
+   ]
+  },
+  {
+   "name": "Osnabrück",
+   "hint": "Germany",
+   "aliases": [
+    "Osnabruck"
+   ]
+  },
+  {
+   "name": "Speyer",
+   "hint": "Germany",
+   "aliases": [
+    "Spires"
+   ]
+  },
+  {
+   "name": "Marburg",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Eisleben",
+   "hint": "Germany",
+   "aliases": [
+    "Lutherstadt Eisleben"
+   ]
+  },
+  {
+   "name": "Erfurt",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Wartburg",
+   "hint": "castle",
+   "aliases": [
+    "Wartburg Castle"
+   ]
+  },
+  {
+   "name": "Cambridge",
+   "hint": "England",
+   "aliases": []
+  },
+  {
+   "name": "Oxford",
+   "hint": "England",
+   "aliases": []
+  },
+  {
+   "name": "Canterbury",
+   "hint": "England",
+   "aliases": []
+  },
+  {
+   "name": "Uppsala",
+   "hint": "Sweden",
+   "aliases": []
+  },
+  {
+   "name": "Stockholm",
+   "hint": "Sweden",
+   "aliases": []
+  },
+  {
+   "name": "Hamburg",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Berlin",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Cape Town",
+   "hint": "South Africa",
+   "aliases": []
+  },
+  {
+   "name": "Leipzig",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Konstanz",
+   "hint": "Germany",
+   "aliases": [
+    "Constance"
+   ]
+  },
+  {
+   "name": "Avignon",
+   "hint": "France",
+   "aliases": []
+  },
+  {
+   "name": "Jerusalem",
+   "hint": "city",
+   "aliases": []
+  },
+  {
+   "name": "Babylon",
+   "hint": "ancient city",
+   "aliases": []
+  },
+  {
+   "name": "Vatican City",
+   "hint": "Holy See",
+   "aliases": [
+    "the Vatican",
+    "Vatican"
+   ]
+  },
+  {
+   "name": "Mainz",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Heidelberg",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Nuremberg",
+   "hint": "Germany",
+   "aliases": [
+    "Nürnberg"
+   ]
+  },
+  {
+   "name": "Edinburgh",
+   "hint": "Scotland",
+   "aliases": []
+  },
+  {
+   "name": "Amsterdam",
+   "hint": "Netherlands",
+   "aliases": []
+  },
+  {
+   "name": "Leiden",
+   "hint": "Netherlands",
+   "aliases": []
+  },
+  {
+   "name": "Paris",
+   "hint": "France",
+   "aliases": []
+  },
+  {
+   "name": "Beijing",
+   "hint": "China",
+   "aliases": [
+    "Peking"
+   ]
+  },
+  {
+   "name": "Moscow",
+   "hint": "Russia",
+   "aliases": []
+  },
+  {
+   "name": "Breitenfeld",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Regensburg",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Coburg",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Torgau",
+   "hint": "Germany",
+   "aliases": []
+  },
+  {
+   "name": "Phoenix",
+   "hint": "Arizona",
+   "aliases": [
+    "Phoenix, Arizona"
+   ]
+  },
+  {
+   "name": "Gettysburg",
+   "hint": "Pennsylvania",
+   "aliases": []
+  },
+  {
+   "name": "Plymouth",
+   "hint": "Massachusetts",
+   "aliases": []
+  }
+ ],
+ "group": [
+  {
+   "name": "Society of Jesus",
+   "hint": "Catholic order",
+   "aliases": [
+    "Jesuits",
+    "Jesuit"
+   ]
+  },
+  {
+   "name": "Lutheranism",
+   "hint": "denomination",
+   "aliases": [
+    "Lutheran",
+    "Lutherans"
+   ]
+  },
+  {
+   "name": "Calvinism",
+   "hint": "tradition",
+   "aliases": [
+    "Calvinist",
+    "Calvinists"
+   ]
+  },
+  {
+   "name": "Anabaptism",
+   "hint": "movement",
+   "aliases": [
+    "Anabaptists",
+    "Anabaptist"
+   ]
+  },
+  {
+   "name": "Huguenots",
+   "hint": "French Protestants",
+   "aliases": [
+    "Huguenot"
+   ]
+  },
+  {
+   "name": "Knights Templar",
+   "hint": "military order",
+   "aliases": [
+    "Templars",
+    "Templar"
+   ]
+  },
+  {
+   "name": "Rosicrucianism",
+   "hint": "movement",
+   "aliases": [
+    "Rosicrucian",
+    "Rosicrucians"
+   ]
+  },
+  {
+   "name": "Freemasonry",
+   "hint": "fraternal",
+   "aliases": [
+    "Freemasons",
+    "Masonic",
+    "Freemason"
+   ]
+  },
+  {
+   "name": "Illuminati",
+   "hint": "secret society",
+   "aliases": [
+    "Bavarian Illuminati"
+   ]
+  },
+  {
+   "name": "Holy Roman Empire",
+   "hint": "empire",
+   "aliases": []
+  },
+  {
+   "name": "Catholic Church",
+   "hint": "church",
+   "aliases": [
+    "Roman Catholic Church",
+    "Catholicism"
+   ]
+  },
+  {
+   "name": "Church of England",
+   "hint": "church",
+   "aliases": [
+    "Anglican"
+   ]
+  },
+  {
+   "name": "Schmalkaldic League",
+   "hint": "alliance",
+   "aliases": []
+  },
+  {
+   "name": "Catholic League (German)",
+   "hint": "alliance",
+   "aliases": [
+    "Catholic League"
+   ]
+  },
+  {
+   "name": "Dominican Order",
+   "hint": "Catholic order",
+   "aliases": [
+    "Dominicans"
+   ]
+  },
+  {
+   "name": "Franciscans",
+   "hint": "Catholic order",
+   "aliases": [
+    "Franciscan"
+   ]
+  }
+ ],
+ "event": [
+  {
+   "name": "Diet of Worms",
+   "hint": "1521",
+   "aliases": []
+  },
+  {
+   "name": "Diet of Augsburg",
+   "hint": "1530",
+   "aliases": []
+  },
+  {
+   "name": "Peace of Augsburg",
+   "hint": "1555",
+   "aliases": []
+  },
+  {
+   "name": "Council of Trent",
+   "hint": "council",
+   "aliases": []
+  },
+  {
+   "name": "Thirty Years' War",
+   "hint": "war",
+   "aliases": [
+    "Thirty Years War"
+   ]
+  },
+  {
+   "name": "Peace of Westphalia",
+   "hint": "treaties",
+   "aliases": [
+    "Treaty of Westphalia"
+   ]
+  },
+  {
+   "name": "Battle of Lützen (1632)",
+   "hint": "battle",
+   "aliases": [
+    "Battle of Lutzen"
+   ]
+  },
+  {
+   "name": "Second Defenestration of Prague",
+   "hint": "1618",
+   "aliases": [
+    "Defenestration of Prague"
+   ]
+  },
+  {
+   "name": "St. Bartholomew's Day massacre",
+   "hint": "massacre",
+   "aliases": [
+    "St Bartholomew's Day Massacre"
+   ]
+  },
+  {
+   "name": "Sack of Magdeburg",
+   "hint": "1631",
+   "aliases": []
+  },
+  {
+   "name": "Battle of Breitenfeld (1631)",
+   "hint": "battle",
+   "aliases": [
+    "Battle of Breitenfeld"
+   ]
+  },
+  {
+   "name": "Marburg Colloquy",
+   "hint": "1529",
+   "aliases": []
+  },
+  {
+   "name": "Protestation at Speyer",
+   "hint": "1529",
+   "aliases": []
+  },
+  {
+   "name": "Gunpowder Plot",
+   "hint": "1605",
+   "aliases": []
+  },
+  {
+   "name": "Reformation",
+   "hint": "movement",
+   "aliases": [
+    "Protestant Reformation"
+   ]
+  },
+  {
+   "name": "Counter-Reformation",
+   "hint": "movement",
+   "aliases": [
+    "Catholic Reformation"
+   ]
+  },
+  {
+   "name": "May Day",
+   "hint": "holiday",
+   "aliases": []
+  },
+  {
+   "name": "Walpurgis Night",
+   "hint": "festival",
+   "aliases": [
+    "Walpurgisnacht"
+   ]
+  },
+  {
+   "name": "Reformation Day",
+   "hint": "holiday",
+   "aliases": []
+  }
+ ],
+ "work": [
+  {
+   "name": "Augsburg Confession",
+   "hint": "confession of faith",
+   "aliases": [
+    "Confessio Augustana",
+    "Augustana"
+   ]
+  },
+  {
+   "name": "Ninety-five Theses",
+   "hint": "Luther",
+   "aliases": [
+    "95 Theses"
+   ]
+  },
+  {
+   "name": "Book of Concord",
+   "hint": "Lutheran",
+   "aliases": []
+  },
+  {
+   "name": "Institutes of the Christian Religion",
+   "hint": "Calvin",
+   "aliases": []
+  },
+  {
+   "name": "Heidelberg Catechism",
+   "hint": "catechism",
+   "aliases": []
+  },
+  {
+   "name": "Luther Bible",
+   "hint": "translation",
+   "aliases": []
+  },
+  {
+   "name": "King James Version",
+   "hint": "Bible",
+   "aliases": [
+    "King James Bible",
+    "KJV"
+   ]
+  },
+  {
+   "name": "A Mighty Fortress Is Our God",
+   "hint": "hymn",
+   "aliases": [
+    "Ein feste Burg",
+    "Ein feste Burg ist unser Gott"
+   ]
+  },
+  {
+   "name": "Book of Daniel",
+   "hint": "Bible",
+   "aliases": []
+  },
+  {
+   "name": "Book of Revelation",
+   "hint": "Bible",
+   "aliases": [
+    "Revelation",
+    "Apocalypse"
+   ]
+  },
+  {
+   "name": "Small Catechism",
+   "hint": "Luther",
+   "aliases": [
+    "Luther's Small Catechism"
+   ]
+  },
+  {
+   "name": "Fama Fraternitatis",
+   "hint": "Rosicrucian",
+   "aliases": []
+  }
+ ]
+}

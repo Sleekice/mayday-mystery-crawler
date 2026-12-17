@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayday Mystery explorer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<style>
+:root{--ink:#1b1a17;--muted:#6d685f;--line:#e4dfd4;--paper:#fbf9f4;--card:#fff;--gold:#b8892b;
+  --person:#7a3b8f;--place:#1f6f5c;--group:#9a5b14;--event:#b23a3a;--work:#2c5a9e;--scripture:#5b6b1f}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 Georgia,'Iowan Old Style',serif;color:var(--ink);background:var(--paper)}
+button,input,select,textarea{font:13px system-ui,sans-serif}
+header{display:flex;align-items:center;gap:20px;padding:10px 18px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:1000}
+header h1{font-size:17px;margin:0;letter-spacing:.04em}
+nav button{border:0;background:none;padding:8px 12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--gold)}
+.tab{display:none;height:calc(100vh - 53px)}
+.tab.on{display:flex}
+.list{width:300px;border-right:1px solid var(--line);overflow:auto;background:#fff;flex:none}
+.list input,.list select{width:calc(100% - 20px);margin:10px;padding:7px;border:1px solid var(--line);border-radius:6px}
+.list .item{padding:8px 14px;border-bottom:1px solid #f1ede5;cursor:pointer;font-family:system-ui,sans-serif;font-size:13px}
+.list .item:hover{background:#faf7f0}.list .item.on{background:#f3ecdc}
+.list .sub{color:var(--muted);font-size:12px}
+.main{flex:1;overflow:auto;padding:22px 34px}
+.main h2{margin:0 0 4px}
+.meta{color:var(--muted);font:13px system-ui,sans-serif}
+.meta a{color:var(--muted)}
+.badge{display:inline-block;padding:1px 7px;border-radius:9px;font:11px system-ui,sans-serif;background:#efe9db;color:#5a4a20;margin:0 4px 4px 0}
+.badge.warn{background:#fbe3dc;color:#8a2c14}
+.scans{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.scans img{height:170px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+.body{white-space:pre-wrap;background:#fff;border:1px solid var(--line);padding:12px;border-radius:6px;font-size:14px}
+.comment{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:12px 0;max-width:900px}
+.comment .head{font:600 13px system-ui,sans-serif;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.comment .text{white-space:pre-wrap;margin-top:6px;font-size:15px}
+.ent{border-bottom:2px solid;cursor:pointer;padding:0 1px}
+.ent.person{border-color:var(--person)}.ent.place{border-color:var(--place)}.ent.group{border-color:var(--group)}
+.ent.event{border-color:var(--event)}.ent.work{border-color:var(--work)}.ent.scripture{border-color:var(--scripture)}
+.ent.rejected{border-bottom-style:dotted;opacity:.6}
+.ent:hover{background:#f6efdc}
+.atts{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.att{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:13px system-ui,sans-serif;background:#fcfbf8}
+.att img{max-height:220px;max-width:100%;border:1px solid var(--line)}
+.att.hidden_link{background:#fff6e0;border-color:#e6c46a}
+.att.lost_link{background:#f4f1ec;color:var(--muted);font-style:italic}
+.att .k{font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.06em;color:var(--muted);min-width:70px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.btn:hover{border-color:var(--gold)}
+.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.ok{background:#e3f1e7;border-color:#9cc9a9}.btn.no{background:#f8e2de;border-color:#e2a497}
+#map{flex:1}
+.panel{width:420px;border-left:1px solid var(--line);overflow:auto;background:#fff;padding:16px;flex:none;font-family:system-ui,sans-serif;font-size:13px}
+.panel h3{font:600 19px Georgia,serif;margin:4px 0}
+.panel img.hero{width:100%;border-radius:6px;margin:8px 0}
+.mini{height:230px;border-radius:6px;margin:8px 0;border:1px solid var(--line)}
+.ev{border-top:1px solid var(--line);padding:8px 0}
+.ev img{max-width:100%;border:1px solid var(--line);margin-top:4px}
+.ev .q{font-family:Georgia,serif;font-size:14px;color:#333}
+.mapbar{position:absolute;z-index:999;top:64px;left:60px;background:#fff;padding:8px 12px;border-radius:8px;box-shadow:0 2px 10px #0002;font:12px system-ui,sans-serif;display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:60vw}
+.facts td{padding:2px 8px 2px 0;vertical-align:top}.facts td:first-child{color:var(--muted);white-space:nowrap}
+.section{margin:22px 0}.section h3{font-size:17px;border-bottom:1px solid var(--line);padding-bottom:4px}
+table.grid{border-collapse:collapse;font:13px system-ui,sans-serif;width:100%}
+table.grid td,table.grid th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+#lightbox{position:fixed;inset:0;background:#000d;z-index:2000;display:none;overflow:auto}
+#lightbox.on{display:flex}
+#lightbox .wrap{position:relative;margin:auto;display:flex;gap:16px;padding:20px}
+#lightbox .imgbox{position:relative}
+#lightbox .imgbox img{max-height:90vh;max-width:65vw;display:block;background:#fff}
+#lightbox .box{position:absolute;border:1px solid #ff4d4d;background:#ff4d4d18}
+#lightbox .side{width:340px;background:#fff;border-radius:8px;padding:14px;max-height:90vh;overflow:auto;font:13px system-ui,sans-serif}
+#lightbox textarea{width:100%;height:160px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.empty{color:var(--muted);font:14px system-ui,sans-serif;padding:30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>MAYDAY · explorer</h1>
+  <nav id="tabs">
+    <button data-tab="reader" class="on">Reader</button>
+    <button data-tab="map">Map</button>
+    <button data-tab="things">People &amp; things</button>
+    <button data-tab="clues">Clues</button>
+    <button data-tab="review">Review</button>
+  </nav>
+  <span class="meta" id="stats" style="margin-left:auto"></span>
+</header>
+
+<section class="tab on" id="reader">
+  <div class="list"><input id="pageSearch" placeholder="Filter publications or search all comments…"><div id="pageList"></div></div>
+  <div class="main" id="pageView"></div>
+</section>
+
+<section class="tab" id="map" style="position:relative">
+  <div id="mapEl" style="flex:1"></div>
+  <div class="mapbar">
+    <label>Publications from <input type="number" id="yFrom" style="width:62px"> to <input type="number" id="yTo" style="width:62px"></label>
+    <label><input type="checkbox" id="showProposed" checked> unreviewed</label>
+    <label><input type="checkbox" id="showLife"> people's life places</label>
+    <span id="mapCount"></span>
+  </div>
+  <div class="panel" id="mapPanel"><div class="empty">Click a marker to see the place, a satellite view, and the evidence that points there.</div></div>
+</section>
+
+<section class="tab" id="things">
+  <div class="list">
+    <select id="kindFilter"><option value="">All kinds</option><option>person</option><option>place</option><option>group</option><option>event</option><option>work</option><option>scripture</option></select>
+    <input id="thingSearch" placeholder="Search names…"><div id="thingList"></div>
+  </div>
+  <div class="main" id="thingView"><div class="empty">Pick a person, place or thing.</div></div>
+</section>
+
+<section class="tab" id="clues"><div class="main" id="cluesView"></div></section>
+<section class="tab" id="review"><div class="main" id="reviewView"></div></section>
+
+<div id="lightbox"></div>
+
+<script src="data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script>
+"use strict";
+const D = window.MAYDAY || {pages:[],entities:[],mentions:[],echoes:[]};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") || /^(\.\.\/|crops\/)/.test(u || "") ? u : "#";
+const COLORS = {person:"#7a3b8f",place:"#1f6f5c",group:"#9a5b14",event:"#b23a3a",work:"#2c5a9e",scripture:"#5b6b1f"};
+const ENT = Object.fromEntries(D.entities.map(e => [e.id, e]));
+const PAGE = Object.fromEntries(D.pages.map(p => [p.id, p]));
+const year = pid => +(PAGE[pid]?.date || "0").slice(0, 4);
+
+// ---------- review decisions (kept in this browser; export to apply them in Python)
+const KEY = "mayday-review-v1";
+let R; try { R = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { R = {}; }
+R.entities ??= {}; R.mentions ??= {}; R.transcriptions ??= {};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(R)); } catch {} };
+const ekey = e => e.kind + "|" + e.name;
+const est = e => R.entities[ekey(e)]?.status || e.status;
+const mst = m => R.mentions[m.id] || m.status;
+const decideE = (id, status) => { const e = ENT[id]; R.entities[ekey(e)] = {...(R.entities[ekey(e)] || {}), kind:e.kind, name:e.name, status}; save(); };
+const decideM = (id, status) => { R.mentions[id] = status; save(); };
+
+// ---------- tabs
+let current = "reader";
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
+function show(tab) {
+  current = tab;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("on", s.id === tab));
+  if (tab === "map") initMap();
+  if (tab === "clues") renderClues();
+  if (tab === "review") renderReview();
+  if (tab === "things") renderThingList();
+}
+const nComments = D.pages.reduce((a, p) => a + p.comments.length, 0);
+$("#stats").textContent = `${D.pages.length} publications · ${nComments} comments · ${D.entities.length} people, places & things`;
+
+// ---------- reader
+function renderPageList() {
+  const q = $("#pageSearch").value.trim().toLowerCase();
+  const rows = D.pages.filter(p => !q || (p.label + p.id).toLowerCase().includes(q) ||
+    p.comments.some(c => (c.t + " " + (c.a || "")).toLowerCase().includes(q)));
+  $("#pageList").innerHTML = rows.map(p => {
+    const hits = q ? p.comments.filter(c => (c.t + " " + (c.a || "")).toLowerCase().includes(q)).length : 0;
+    const warn = p.comments.length === 0 || p.flags.length;
+    return `<div class="item ${p.id === openPage ? "on" : ""}" data-p="${esc(p.id)}">${esc(p.label)}
+      <div class="sub">${esc(p.id)} · ${p.comments.length} comments${hits ? ` · <b>${hits} match</b>` : ""} ${warn ? "⚑" : ""}</div></div>`;
+  }).join("");
+  document.querySelectorAll("#pageList .item").forEach(el => el.onclick = () => openPub(el.dataset.p));
+}
+$("#pageSearch").oninput = renderPageList;
+let openPage = null;
+
+function highlight(text, ms) {
+  ms = ms.filter(m => m.s != null).sort((a, b) => a.s - b.s);
+  let out = "", i = 0;
+  for (const m of ms) {
+    if (m.s < i) continue;
+    const e = ENT[m.e];
+    out += esc(text.slice(i, m.s)) + `<span class="ent ${e.kind} ${mst(m) === "rejected" || est(e) === "rejected" ? "rejected" : ""}" data-e="${e.id}" title="${esc(e.kind + ": " + e.name)}">${esc(text.slice(m.s, m.end))}</span>`;
+    i = m.end;
+  }
+  return out + esc(text.slice(i));
+}
+
+function attHtml(a) {
+  const url = a.wayback_url || a.url;
+  if (a.kind === "lost_link") return `<div class="att lost_link"><span class="k">lost link</span>${esc(a.anchor_text)}</div>`;
+  if (a.kind === "hidden_link") return `<div class="att hidden_link"><span class="k">hidden link</span>
+     <span>A tiny invisible image (${esc(a.anchor_text)}) links to <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.url)}</a></span></div>`;
+  const status = a.wayback_url ? `<a href="${esc(safeUrl(a.wayback_url))}" target="_blank" rel="noopener">archived copy</a>`
+    : a.wayback_checked ? "no archived copy" : "";
+  const img = a.kind === "image" ? `<img loading="lazy" src="${esc(safeUrl(url))}" alt="" onerror="this.replaceWith(document.createTextNode('(image did not load)'))">` : "";
+  return `<div class="att"><span class="k">${esc(a.kind)}</span><div>${img}<div><a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.anchor_text || a.url)}</a>
+     <span class="meta"> ${esc(a.host || "")} ${status ? "· " + status : ""} ${a.note ? "· " + esc(a.note) : ""}</span></div></div></div>`;
+}
+
+function openPub(id, scrollTo) {
+  openPage = id;
+  const p = PAGE[id];
+  const mBy = {};
+  D.mentions.forEach(m => { if (m.p === id && m.src === "comment") (mBy[m.c] ??= []).push(m); });
+  const placeIds = c => [...new Set((mBy[c.n] || []).map(m => m.e))].filter(e => ENT[e].lat != null && est(ENT[e]) !== "rejected");
+  $("#pageView").innerHTML = `
+    <h2>${esc(p.label)}</h2>
+    <div class="meta">${esc(p.id)} · updated ${esc(p.updated || "?")} · <a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">original page</a></div>
+    <div>${p.flags.map(f => `<span class="badge warn">${esc(f)}</span>`).join("")}</div>
+    <div class="scans">${p.scans.map(s => `<img src="${esc(safeUrl(s.src))}" data-pos="${s.pos}" title="Scan ${s.pos}${s.ocr.length ? " · OCR available" : ""}">`).join("") || '<span class="meta">No scans downloaded yet (run: python -m mayday_research scans)</span>'}</div>
+    ${p.docs.length ? `<div class="meta">Documents: ${p.docs.map(d => `<a href="${esc(safeUrl(d))}" target="_blank" rel="noopener">${esc(d.split("/").pop())}</a>`).join(", ")}</div>` : ""}
+    ${p.body ? `<div class="body">${esc(p.body)}</div>` : ""}
+    <h3 style="margin-top:26px">${p.comments.length} comments</h3>
+    ${p.comments.length ? "" : '<div class="empty">No comments were detected on this page. Check the original page and tell your parser what it missed.</div>'}
+    ${p.comments.map(c => {
+      const places = placeIds(c);
+      return `<div class="comment" id="c-${c.n}">
+        <div class="head">#${c.n} ${esc(c.a || "(no name)")} <span class="meta">${esc(c.dr || "")}</span>
+          ${[...new Set(c.lang.map(l => l.lang))].filter(l => l !== "English").map(l => `<span class="badge">${esc(l)}</span>`).join("")}
+          ${places.length ? `<button class="btn" data-map="${places.join(",")}">Show on map (${places.length})</button>` : ""}</div>
+        <div class="text">${highlight(c.t, mBy[c.n] || [])}</div>
+        ${c.att.length ? `<div class="atts">${c.att.map(attHtml).join("")}</div>` : ""}
+      </div>`; }).join("")}
+    ${p.unassigned.length ? `<div class="section"><h3>Links the tool couldn't assign to a comment</h3><div class="atts">${p.unassigned.map(attHtml).join("")}</div></div>` : ""}`;
+  $("#pageView").querySelectorAll(".scans img").forEach(img => img.onclick = () => lightbox(id, +img.dataset.pos));
+  $("#pageView").querySelectorAll(".ent").forEach(el => el.onclick = () => openThing(+el.dataset.e));
+  $("#pageView").querySelectorAll("[data-map]").forEach(b => b.onclick = () => focusMap(b.dataset.map.split(",").map(Number)));
+  renderPageList();
+  if (scrollTo) document.getElementById("c-" + scrollTo)?.scrollIntoView({block: "center"});
+  else $("#pageView").scrollTop = 0;
+}
+function gotoComment(pid, n) { show("reader"); openPub(pid, n); }
+
+// ---------- scan lightbox with OCR boxes and transcription
+function lightbox(pid, pos) {
+  const s = PAGE[pid].scans.find(x => x.pos === pos);
+  const tkey = pid + "|" + pos;
+  const tr = R.transcriptions[tkey]?.text ?? s.transcription ?? "";
+  const lb = $("#lightbox");
+  lb.innerHTML = `<div class="wrap"><div class="imgbox"><img src="${esc(safeUrl(s.src))}"></div>
+    <div class="side"><div style="display:flex;justify-content:space-between"><b>${esc(pid)} · scan ${pos}</b><button class="btn" id="lbClose">Close</button></div>
+    <p><label><input type="checkbox" id="lbBoxes" checked> show OCR boxes</label> · <a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">original</a></p>
+    <p><b>Your transcription</b> (wins over OCR; exported with your review)</p>
+    <textarea id="lbText">${esc(tr)}</textarea><button class="btn primary" id="lbSave">Save transcription</button>
+    <p><b>OCR</b> ${s.ocr.length ? "" : "(none yet: run python -m mayday_research ocr)"}</p>
+    ${s.ocr.map(b => `<div>${b.lang && b.lang !== "English" ? `<span class="badge">${esc(b.lang)}</span>` : ""}${esc(b.t)} <span class="meta">(${b.c}%)</span></div>`).join("")}
+    </div></div>`;
+  lb.classList.add("on");
+  const img = lb.querySelector("img");
+  const drawBoxes = () => {
+    lb.querySelectorAll(".box").forEach(b => b.remove());
+    if (!$("#lbBoxes").checked) return;
+    const k = img.clientWidth / img.naturalWidth;
+    s.ocr.forEach(b => { const d = document.createElement("div"); d.className = "box"; d.title = b.t;
+      Object.assign(d.style, {left: b.x * k + "px", top: b.y * k + "px", width: b.w * k + "px", height: b.h * k + "px"});
+      img.parentElement.appendChild(d); });
+  };
+  img.onload = drawBoxes; if (img.complete) drawBoxes();
+  $("#lbBoxes").onchange = drawBoxes;
+  $("#lbClose").onclick = () => lb.classList.remove("on");
+  $("#lbSave").onclick = () => { R.transcriptions[tkey] = {page_id: pid, position: pos, text: $("#lbText").value}; save(); $("#lbSave").textContent = "Saved"; };
+}
+$("#lightbox").onclick = e => { if (e.target.id === "lightbox") e.target.classList.remove("on"); };
+
+// ---------- map
+let map, cluster, miniMap;
+const imagery = () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics"});
+const labels = () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom: 19});
+const streets = () => L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19, attribution: "© OpenStreetMap contributors"});
+const years = D.pages.map(p => year(p.id)).filter(Boolean);
+$("#yFrom").value = Math.min(...years, 1981); $("#yTo").value = Math.max(...years, 2026);
+
+function initMap() {
+  if (!window.L) { $("#mapEl").innerHTML = '<div class="empty">The map library could not load (are you offline?).</div>'; return; }
+  if (!map) {
+    map = L.map("mapEl", {worldCopyJump: true}).setView([48, 10], 4);
+    const sat = L.layerGroup([imagery(), labels()]).addTo(map);
+    L.control.layers({"Satellite": sat, "Streets": streets()}).addTo(map);
+    cluster = L.markerClusterGroup({maxClusterRadius: 40}).addTo(map);
+    ["#yFrom", "#yTo", "#showProposed", "#showLife"].forEach(s => $(s).onchange = drawMarkers);
+    drawMarkers();
+  }
+  setTimeout(() => map.invalidateSize(), 50);
+}
+function mapEntities() {
+  const y0 = +$("#yFrom").value, y1 = +$("#yTo").value, prop = $("#showProposed").checked;
+  return D.entities.filter(e => e.lat != null && est(e) !== "rejected" && (prop || est(e) === "confirmed") &&
+    e.m.some(i => { const m = D.mentions[i]; const y = year(m.p); return mst(m) !== "rejected" && y >= y0 && y <= y1; }));
+}
+function drawMarkers() {
+  cluster.clearLayers();
+  const ents = mapEntities();
+  ents.forEach(e => {
+    const icon = L.divIcon({className: "", html: `<div style="background:${COLORS[e.kind]};width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 3px #000a"></div>`, iconSize: [14, 14]});
+    L.marker([e.lat, e.lon], {icon, title: e.name}).on("click", () => mapPanel(e.id)).addTo(cluster);
+  });
+  let life = 0;
+  if ($("#showLife").checked) ents.concat(D.entities.filter(e => e.kind === "person" && est(e) !== "rejected" && e.data))
+    .filter(e => e.kind === "person").forEach(e => (e.data?.places || []).forEach(pl => {
+      if (pl.lat == null) return; life++;
+      L.circleMarker([pl.lat, pl.lon], {radius: 6, color: COLORS.person, fillOpacity: .5})
+        .bindTooltip(`${esc(e.name)}: ${esc(pl.role)} ${esc(pl.label || "")}`).on("click", () => mapPanel(e.id, pl)).addTo(cluster);
+    }));
+  $("#mapCount").textContent = `${ents.length} places${life ? ` · ${life} life places` : ""}`;
+}
+function focusMap(ids) {
+  show("map");
+  if (!map) return;
+  const es = ids.map(i => ENT[i]).filter(e => e && e.lat != null);
+  if (!es.length) return;
+  setTimeout(() => { es.length === 1 ? map.setView([es[0].lat, es[0].lon], 9) : map.fitBounds(es.map(e => [e.lat, e.lon]), {padding: [60, 60]}); mapPanel(es[0].id); }, 80);
+}
+function evidenceHtml(e) {
+  return e.m.map(i => D.mentions[i]).filter(m => mst(m) !== "rejected").sort((a, b) => year(a.p) - year(b.p)).map(m => {
+    const p = PAGE[m.p];
+    const where = m.src === "comment" ? `comment #${m.c}` : m.src === "ocr" ? `scan ${m.scan} (OCR)` : m.src === "transcription" ? `scan ${m.scan} (your transcription)` : "page text";
+    return `<div class="ev"><div class="meta"><a href="#" data-goto="${esc(m.p)}|${m.c ?? ""}">${esc(p?.label || m.p)}</a> · ${esc(where)} · ${esc(m.method)} ${m.conf}</div>
+      ${m.crop ? `<img src="${esc(m.crop)}" alt="evidence">` : ""}<div class="q">${esc(m.q || "")}</div></div>`;
+  }).join("");
+}
+function wireGoto(root) {
+  root.querySelectorAll("[data-goto]").forEach(a => a.onclick = ev => { ev.preventDefault(); const [p, c] = a.dataset.goto.split("|"); gotoComment(p, c ? +c : null); });
+  root.querySelectorAll("[data-thing]").forEach(a => a.onclick = ev => { ev.preventDefault(); openThing(+a.dataset.thing); });
+}
+function earthLinks(lat, lon) {
+  return `<a href="https://earth.google.com/web/@${lat},${lon},300a,3000d,35y,0h,45t,0r" target="_blank" rel="noopener">Google Earth</a> ·
+    <a href="https://www.google.com/maps/@${lat},${lon},15z/data=!3m1!1e3" target="_blank" rel="noopener">Google Maps satellite</a> ·
+    <a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}" target="_blank" rel="noopener">OSM</a>`;
+}
+function mapPanel(id, lifePlace) {
+  const e = ENT[id], d = e.data || {};
+  const lat = lifePlace ? lifePlace.lat : e.lat, lon = lifePlace ? lifePlace.lon : e.lon;
+  const el = $("#mapPanel");
+  el.innerHTML = `<span class="badge" style="background:${COLORS[e.kind]};color:#fff">${esc(e.kind)}</span> <span class="badge">${esc(est(e))}</span>
+    <h3>${esc(lifePlace ? `${lifePlace.label} (${lifePlace.role}: ${e.name})` : e.name)}</h3>
+    <div class="meta">${esc(d.description || "")}</div>
+    <div class="mini" id="mini"></div>
+    <div class="meta">${earthLinks(lat, lon)}</div>
+    ${d.image ? `<img class="hero" src="${esc(safeUrl(d.image))}" alt="">` : ""}
+    <p>${d.wikipedia ? `<a href="https://en.wikipedia.org/wiki/${encodeURIComponent(d.wikipedia)}" target="_blank" rel="noopener">Wikipedia</a> · ` : ""}
+       ${e.qid ? `<a href="https://www.wikidata.org/wiki/${esc(e.qid)}" target="_blank" rel="noopener">${esc(e.qid)}</a> · ` : ""}<a href="#" data-thing="${e.id}">full profile</a></p>
+    <b>Evidence (${e.m.length})</b>${evidenceHtml(e)}`;
+  if (miniMap) miniMap.remove();
+  miniMap = L.map("mini", {zoomControl: true, attributionControl: false}).setView([lat, lon], 15);
+  imagery().addTo(miniMap); labels().addTo(miniMap);
+  L.circleMarker([lat, lon], {radius: 8, color: "#ffcf40"}).addTo(miniMap);
+  wireGoto(el);
+}
+
+// ---------- people & things
+function renderThingList() {
+  const k = $("#kindFilter").value, q = $("#thingSearch").value.toLowerCase();
+  const rows = D.entities.filter(e => (!k || e.kind === k) && (!q || e.name.toLowerCase().includes(q)) && est(e) !== "rejected")
+    .sort((a, b) => b.m.length - a.m.length);
+  $("#thingList").innerHTML = rows.slice(0, 600).map(e => `<div class="item" data-e="${e.id}"><span class="dot" style="background:${COLORS[e.kind]}"></span>${esc(e.name)}
+    <div class="sub">${esc(e.kind)} · ${e.m.length} mentions · ${esc(est(e))}</div></div>`).join("");
+  document.querySelectorAll("#thingList .item").forEach(el => el.onclick = () => openThing(+el.dataset.e));
+}
+$("#kindFilter").onchange = renderThingList; $("#thingSearch").oninput = renderThingList;
+
+function openThing(id) {
+  if (current !== "things") show("things");
+  const e = ENT[id], d = e.data || {};
+  const dates = (d.dates || []).map(x => `<tr><td>${esc(x.label)}</td><td>${esc(x.date)}</td></tr>`).join("");
+  const facts = Object.entries(d.facts || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.map(esc).join(", ")}</td></tr>`).join("");
+  const places = (d.places || []).map(pl => `<tr><td>${esc(pl.role)}</td><td>${esc(pl.label || pl.qid)} ${pl.lat != null ? earthLinks(pl.lat, pl.lon) : ""}</td></tr>`).join("");
+  const list = (arr, f) => arr?.length ? `<ul>${arr.map(f).join("")}</ul>` : '<div class="meta">None found.</div>';
+  const scripture = e.kind === "scripture" ? `<p><a href="https://www.biblegateway.com/passage/?search=${encodeURIComponent(e.name)}&version=KJV" target="_blank" rel="noopener">Read ${esc(e.name)} (KJV)</a> ·
+     <a href="https://www.biblegateway.com/passage/?search=${encodeURIComponent(e.name)}&version=DRA" target="_blank" rel="noopener">Douay-Rheims (Catholic)</a> ·
+     <a href="https://www.biblegateway.com/passage/?search=${encodeURIComponent(e.name)}&version=LUTH1545" target="_blank" rel="noopener">Luther 1545</a></p>` : "";
+  $("#thingView").innerHTML = `
+    <span class="badge" style="background:${COLORS[e.kind]};color:#fff">${esc(e.kind)}</span> <span class="badge">${esc(est(e))}</span>
+    <h2>${esc(e.name)}</h2><div class="meta">${esc(d.description || "")} ${e.qid ? `· <a href="https://www.wikidata.org/wiki/${esc(e.qid)}" target="_blank" rel="noopener">${esc(e.qid)}</a>` : ""}
+      ${d.wikipedia ? `· <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(d.wikipedia)}" target="_blank" rel="noopener">Wikipedia</a>` : ""}
+      ${e.lat != null ? `· <a href="#" id="onMap">show on map</a>` : ""}</div>
+    ${scripture}
+    <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:14px">
+      ${d.image ? `<img src="${esc(safeUrl(d.image))}" style="width:240px;border-radius:6px;align-self:flex-start" alt="">` : ""}
+      <table class="facts">${dates}${facts}${places}</table></div>
+    ${d.qid || e.kind !== "scripture" ? `
+    <div class="section"><h3>Works</h3>${list(d.works, w => `<li>${esc(w.label)} <span class="meta">${esc(w.note || "")} ${esc(w.date || "")}</span></li>`)}</div>
+    <div class="section"><h3>Inventions &amp; discoveries</h3>${list(d.inventions, w => `<li>${esc(w.label)} <span class="meta">${esc(w.date || "")}</span></li>`)}</div>
+    <div class="section"><h3>Books about ${esc(e.name)}</h3>${list(d.books, b => `<li><a href="${esc(safeUrl(b.url))}" target="_blank" rel="noopener">${esc(b.title)}</a> <span class="meta">${esc((b.authors || []).join(", "))} ${esc(b.year || "")}</span></li>`)}</div>` : ""}
+    ${d.qid ? "" : '<p class="meta">Not linked to Wikidata yet. Run <code>python -m mayday_research link enrich</code>, or set the QID in the Review tab.</p>'}
+    <div class="section"><h3>Everywhere it comes up (${e.m.length})</h3>${evidenceHtml(e)}</div>`;
+  $("#onMap") && ($("#onMap").onclick = ev => { ev.preventDefault(); focusMap([e.id]); });
+  wireGoto($("#thingView"));
+}
+
+// ---------- clues
+function renderClues() {
+  const all = D.pages.flatMap(p => p.comments.flatMap(c => c.att.map(a => ({p, c, a}))).concat(p.unassigned.map(a => ({p, c: null, a}))));
+  const hidden = all.filter(x => x.a.kind === "hidden_link"), lost = all.filter(x => x.a.kind === "lost_link");
+  const archived = all.filter(x => x.a.wayback_url);
+  const spans = D.pages.flatMap(p => p.comments.flatMap(c => c.lang.filter(l => l.scope === "span").map(l => ({p, c, l}))));
+  const scrip = D.entities.filter(e => e.kind === "scripture").sort((a, b) => b.m.length - a.m.length);
+  const row = (x, extra) => `<tr><td><a href="#" data-goto="${esc(x.p.id)}|${x.c ? x.c.n : ""}">${esc(x.p.label)}</a>${x.c ? ` #${x.c.n} ${esc(x.c.a || "")}` : ""}</td><td>${extra}</td></tr>`;
+  $("#cluesView").innerHTML = `
+   <div class="section"><h3>Hidden links (${hidden.length})</h3><p class="meta">Invisible 1×1 images wrapping a link. These look deliberate.</p>
+     <table class="grid">${hidden.map(x => row(x, `<a href="${esc(safeUrl(x.a.url))}" target="_blank" rel="noopener">${esc(x.a.url)}</a>`)).join("")}</table></div>
+   <div class="section"><h3>Date echoes (${D.echoes.length})</h3><p class="meta">A publication date sharing a month and day with a date tied to something mentioned. Hypotheses only. Wikidata uses the Julian calendar for many pre-1582 dates, so double-check those.</p>
+     <table class="grid">${D.echoes.map(x => `<tr><td><a href="#" data-goto="${esc(x.page_id)}|">${esc(PAGE[x.page_id]?.label || x.page_id)}</a></td><td><a href="#" data-thing="${x.entity_id}">${esc(x.label)}</a></td></tr>`).join("")}</table></div>
+   <div class="section"><h3>Bible references (${scrip.length})</h3><table class="grid">${scrip.map(e => `<tr><td><a href="#" data-thing="${e.id}">${esc(e.name)}</a></td><td>${e.m.length} mentions</td></tr>`).join("")}</table></div>
+   <div class="section"><h3>Non-English passages in comments (${spans.length})</h3><table class="grid">${spans.map(x => row(x, `<span class="badge">${esc(x.l.lang)}</span> ${esc(x.l.snippet)}`)).join("")}</table></div>
+   <div class="section"><h3>Archived attachments (${archived.length})</h3><table class="grid">${archived.map(x => row(x, `<a href="${esc(safeUrl(x.a.wayback_url))}" target="_blank" rel="noopener">${esc(x.a.anchor_text || x.a.url)}</a>`)).join("")}</table></div>
+   <div class="section"><h3>Lost links (${lost.length})</h3><p class="meta">Comments that mention a link or attachment that isn't in the page any more.</p>
+     <table class="grid">${lost.map(x => row(x, esc(x.a.anchor_text))).join("")}</table></div>`;
+  wireGoto($("#cluesView"));
+}
+
+// ---------- review
+function renderReview() {
+  const flagged = D.pages.filter(p => !p.comments.length || p.flags.length);
+  const queue = D.entities.filter(e => est(e) === "proposed").sort((a, b) => b.m.length - a.m.length).slice(0, 300);
+  $("#reviewView").innerHTML = `
+    <p>Your decisions are saved in this browser. <button class="btn primary" id="exportBtn">Export review.json</button>
+    then run <code>python -m mayday_research apply-review review.json</code> to make them permanent.
+    <span class="meta">${Object.keys(R.entities).length} entity · ${Object.keys(R.mentions).length} mention · ${Object.keys(R.transcriptions).length} transcription decisions so far</span></p>
+    <div class="section"><h3>Pages to check against the original (${flagged.length})</h3><table class="grid">
+      ${flagged.map(p => `<tr><td><a href="#" data-goto="${esc(p.id)}|">${esc(p.label)}</a> <span class="meta">${esc(p.id)}</span></td><td>${p.comments.length} comments</td>
+        <td>${p.flags.map(f => `<span class="badge warn">${esc(f)}</span>`).join("")}</td><td><a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">original</a></td></tr>`).join("")}</table></div>
+    <div class="section"><h3>Unreviewed people, places and things (top ${queue.length} by mentions)</h3><table class="grid">
+      <tr><th>Name</th><th>Linked to</th><th>Mentions</th><th></th></tr>
+      ${queue.map(e => `<tr><td><span class="dot" style="background:${COLORS[e.kind]}"></span><a href="#" data-thing="${e.id}">${esc(e.name)}</a> <span class="meta">${esc(e.kind)}</span></td>
+        <td>${e.kind === "scripture" ? "" : `<input size="9" value="${esc(R.entities[ekey(e)]?.qid ?? e.qid ?? "")}" data-qid="${e.id}" placeholder="Q-id"> <span class="meta">${esc(e.data?.description || "")}</span>`}</td>
+        <td>${e.m.length}<div class="meta">${esc(D.mentions[e.m[0]]?.q?.slice(0, 120) || "")}</div></td>
+        <td style="white-space:nowrap"><button class="btn ok" data-ok="${e.id}">Confirm</button> <button class="btn no" data-no="${e.id}">Reject</button></td></tr>`).join("")}</table></div>`;
+  wireGoto($("#reviewView"));
+  $("#reviewView").querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { decideE(+b.dataset.ok, "confirmed"); renderReview(); });
+  $("#reviewView").querySelectorAll("[data-no]").forEach(b => b.onclick = () => { decideE(+b.dataset.no, "rejected"); renderReview(); });
+  $("#reviewView").querySelectorAll("[data-qid]").forEach(inp => inp.onchange = () => {
+    const e = ENT[+inp.dataset.qid], v = inp.value.trim().toUpperCase();
+    if (v && !/^Q\d+$/.test(v)) { inp.style.borderColor = "red"; return; }
+    R.entities[ekey(e)] = {...(R.entities[ekey(e)] || {}), kind: e.kind, name: e.name, status: est(e), qid: v}; save(); inp.style.borderColor = "";
+  });
+  $("#exportBtn").onclick = () => {
+    const out = {entities: Object.values(R.entities), mentions: Object.entries(R.mentions).map(([id, status]) => ({id: +id, status})),
+      transcriptions: Object.values(R.transcriptions)};
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], {type: "application/json"}));
+    a.download = "review.json"; a.click();
+  };
+}
+
+renderPageList();
+if (D.pages.length) openPub(D.pages[0].id); else $("#pageView").innerHTML = '<div class="empty">No data yet. Run python -m mayday_research all</div>';
+</script>
+</body>
+</html>
