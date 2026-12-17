@@ -126,3 +126,19 @@ python mayday_notebook/audit_archive.py && python mayday_notebook/update_public_
 python -m mayday_research all        # or, without network: local-media, then offline
 ```
 
+
+## v0.7.1 — gallery and public discussion previews
+
+The publication reader uses a responsive, clickable image grid, with a source
+link beneath each tile. Source-linked WebP research thumbnails are fetched only
+from the original host (navigation/honeypot images are excluded); originals
+remain in `data/gallery-originals/`. The static thumbnail packs are loaded on
+demand, and unavailable previews keep their original source link.
+
+Run `python mayday_notebook/cache_gallery.py` to rebuild missing previews, and
+`python mayday_notebook/public_discussion.py` after refreshing
+`data/private-publications.json`. The discussion preview file contains bounded
+short excerpts (at most ten words for non-curated comments) and public research
+references, not the full private corpus. Existing curated transcripts and
+paraphrases remain unchanged. Private archive import still replaces previews
+with complete research text on the local device.
