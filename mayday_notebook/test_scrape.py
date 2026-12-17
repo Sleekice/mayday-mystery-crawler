@@ -95,6 +95,32 @@ class ParseTests(unittest.TestCase):
         self.assertEqual([x["role"] for x in p.image_properties], ["publication", "comment", "navigation"])
         self.assertEqual(p.image_properties[0]["attrs"]["width"], "500")
 
+    def test_discussion_before_submission_link(self):
+        html = """<body><img src="scan.jpg"><hr>
+        <b>First</b> 04/21/2022<br><pre>First note <img src="reply.jpg"></pre><hr>
+        <b>Second</b> 05/02/2022<br><pre>Second note</pre><hr>
+        <a href="submitclue.php">Click here to submit a clue for this page</a>
+        <img src="mapclip.gif" usemap="#nav"></body>"""
+        p = parse_page("22-apr1", URL, html)
+        self.assertEqual([c["author"] for c in p.comments], ["First", "Second"])
+        self.assertTrue(p.audit["discussion_before_marker"])
+        self.assertEqual([m["role"] for m in p.image_properties], ["publication", "comment", "navigation"])
+        self.assertEqual(p.comments[0]["attachment_positions"], [2])
+
+    def test_comment_attachments_by_occurrence(self):
+        html = """<body><img src="scan.jpg"><p>Clues people have sent in:</p><hr>
+        <b>First</b>: 06.27.02<br><pre>First note <img src="same.gif"></pre>
+        <img src="after.jpg"><hr><img src="unknown.jpg"><hr>
+        <b>Second</b>: 06.24.2004<br><pre>Second note</pre>
+        <b>-hance</b> follow-up comparison:<img src="same.gif">
+        <hr><img src="mapclip.gif" usemap="#links"></body>"""
+        p = parse_page("81-aug24", URL, html)
+        self.assertEqual([c["author"] for c in p.comments], ["First", "Second", "hance"])
+        self.assertEqual([m["comment_number"] for m in p.image_properties], [None, 1, 1, None, 3, None])
+        self.assertEqual(p.comments[0]["attachment_positions"], [2, 3])
+        self.assertEqual(p.comments[2]["attachment_positions"], [5])
+        self.assertEqual(p.audit["unassigned_comment_images"], 1)
+
     def test_helpers(self):
         self.assertEqual(norm_date("6/16/00"), "2000-06-16")
         self.assertEqual(norm_date("08.27.97"), "1997-08-27")

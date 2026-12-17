@@ -72,3 +72,34 @@ original site's comment bodies. Only selected scans are cached in the public
 gallery; other source references are listed under the publication. Use
 `python mayday_notebook/update_public_inventory.py` to prepare a reviewed
 public metadata refresh after further crawling.
+
+## v0.6 — archive-wide discussion audit
+
+All 128 indexed pages were fetched from the source over HTTP on December 17,
+2026. The offline parser detects 3,081 provisional discussion sections. It
+handles comment headers before or after the clue-submission link and preserves
+image occurrence positions, even when the same URL appears multiple times.
+Four discussion images have uncertain ownership and are listed separately.
+The public archive has a comment review filter for zero detected, positive,
+not retrieved, parse failures, and unassigned attachments. Counts are heuristic,
+not manually verified totals. Use the zero-comment filter to check these pages
+against the source:
+
+- 21-may01
+- 23-jun25
+- 25-may1
+- 26-may1
+- 26-dec6
+
+Each comment's attached images or source references appear directly below it
+in the common publication reader. All comment cards are expanded by default.
+Existing cached images can be enlarged in place; noncached references retain
+their source links. The original HTTP host may prevent display on HTTPS Pages.
+
+For full-text study, run the local crawler and audit commands above, then
+either open the local viewer or select `data/private-publications.json` using
+the archive's **Load private full-text archive** control on GitHub Pages.
+This loads the entire dataset in the current browser session, with no upload
+and no permanent storage of the imported dataset. The raw HTML, comment
+bodies, SQLite, and private JSON remain ignored by Git. To independently
+review every page's status and flags, open `data/comment-review.csv`.

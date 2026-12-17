@@ -33,11 +33,15 @@ def main():
     index_path = ROOT / "publications.json"
     data = json.loads(index_path.read_text())
     by_id = {p["id"]: p for p in private}
+    audit_by_id = {p["id"]: p for p in inv}
     media_file = DATA / "new-media.json"
     media = json.loads(media_file.read_text()) if media_file.exists() else []
     for record in data["publications"]:
         pid = record["id"]
         p = by_id.get(pid)
+        status = audit_by_id.get(pid, {})
+        record["commentReviewStatus"] = status.get("status", "not_cached")
+        record["commentReviewFlags"] = status.get("flags", [])
         if not p:
             continue
         safe = []
@@ -67,7 +71,10 @@ def main():
                         text, kind = old["text"], old["kind"]
                         used.add(i)
                         break
-                record["comments"].append({"number":c["n"], "author":c["author"] or "Unattributed", "date":c["date_raw"],"text":text,"kind":kind})
+                record["comments"].append({"number":c["n"], "author":c["author"] or "Unattributed", "date":c["date_raw"],"text":text,"kind":kind,"attachmentPositions":c.get("attachment_positions",[])})
+        if record.get("fullTranscript") and len(record.get("comments",[])) == len(p["comments"]):
+            for comment, source_comment in zip(record["comments"], p["comments"]):
+                comment["attachmentPositions"] = source_comment.get("attachment_positions", [])
         cache = {x.get("sourceUrl"):x for x in record.get("images",[])}
         lookup = {m["url"]:m["role"] for m in safe}
         for item in media:
@@ -79,7 +86,7 @@ def main():
         for item in cache.values():
             item["role"] = lookup.get(item.get("sourceUrl"),item.get("role","publication"))
         record["images"] = list(cache.values())
-    index_path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+    index_path.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n")
     print("Public metadata updated; full source text remains private.")
 
 if __name__=="__main__":

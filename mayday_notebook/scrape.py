@@ -203,13 +203,14 @@ class Comment:
     date_raw: str = ""
     lines: list[str] = field(default_factory=list)
     signals: set[str] = field(default_factory=set)
+    attachments: list[int] = field(default_factory=list)
 
     @property
     def text(self) -> str:
         return "\n".join(self.lines).strip("\n")
 
 
-def linearize(nodes) -> list[tuple[str, str]]:
+def linearize(nodes, media_positions=None) -> list[tuple[str, str]]:
     """Flatten the comment area into (kind, text) events.
 
     kinds: 'line' (text outside <pre>), 'pre' (text inside <pre>),
@@ -217,6 +218,7 @@ def linearize(nodes) -> list[tuple[str, str]]:
     Keeping <pre> separate matters: we only split on header-looking lines
     outside <pre>, so a date inside a comment body never cuts it in two.
     """
+    media_positions = media_positions or {}
     out: list[tuple[str, str]] = []
     buf: list[str] = []
 
@@ -235,6 +237,10 @@ def linearize(nodes) -> list[tuple[str, str]]:
         if not isinstance(n, Tag):
             return
         name = n.name.lower()
+        if id(n) in media_positions:
+            flush()
+            out.append(("attachment", str(media_positions[id(n)])))
+            return
         if name in ("script", "style"):
             return
         if name == "hr":
@@ -245,7 +251,7 @@ def linearize(nodes) -> list[tuple[str, str]]:
             flush()
             # Old HTML sometimes omits a closing </pre>, swallowing dozens
             # of subsequent rules and comment blocks. Preserve those boundaries.
-            if n.find(["hr", "pre"]):
+            if n.find(["hr", "pre", "img", "source"]):
                 chunk = []
                 def flush_pre():
                     if chunk:
@@ -255,7 +261,7 @@ def linearize(nodes) -> list[tuple[str, str]]:
                 for child in n.children:
                     if isinstance(child, HtmlComment):
                         continue
-                    if isinstance(child, Tag) and (child.name in ("hr", "pre", "b", "strong") or child.find(["hr", "pre"])):
+                    if isinstance(child, Tag) and (child.name in ("hr", "pre", "b", "strong", "img", "source") or child.find(["hr", "pre", "img", "source"])):
                         flush_pre()
                         walk(child)
                     elif isinstance(child, Tag):
@@ -275,7 +281,7 @@ def linearize(nodes) -> list[tuple[str, str]]:
                     out.append(("pre", ln))
             out.append(("line", ""))
             return
-        if name in ("b", "strong") and not n.find("pre"):
+        if name in ("b", "strong") and not n.find(["pre", "img", "source"]):
             flush(); out.append(("bold", " ".join(n.get_text(" ").split()))); return
         if name in ("p", "div", "li", "tr", "table", "blockquote", "h1", "h2", "h3", "h4"):
             flush()
@@ -305,6 +311,12 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
         return cur
 
     for kind, txt in events:
+        if kind == "attachment":
+            # Only associate when the parser has an open comment. An image
+            # between hard boundaries is deliberately left unassigned.
+            if cur is not None and (cur.author or cur.text.strip()):
+                cur.attachments.append(int(txt))
+            continue
         if kind == "hr":
             if cur is not None and (cur.text or cur.author):
                 comments.append(cur)
@@ -385,7 +397,7 @@ class ParsedPage:
     audit: dict = field(default_factory=dict)
 
 
-def inspect_media(soup, url):
+def inspect_media(soup, url, media_positions=None):
     """Record source tag attributes and distinguish puzzle scans, comments and navigation."""
     rows = []
     comment_area = False
@@ -413,8 +425,12 @@ def inspect_media(soup, url):
         link = urljoin(url, parent_link["href"]) if parent_link else None
         if link and urlsplit(link).scheme not in ("http", "https"):
             link = None
-        rows.append({"position": len(rows)+1, "tag": node.name, "url": resolved,
-                     "role": role, "attrs": dict(node.attrs), "linked_url": link})
+        position = len(rows)+1
+        rows.append({"position": position, "tag": node.name, "url": resolved,
+                     "role": role, "attrs": dict(node.attrs), "linked_url": link,
+                     "comment_number": None})
+        if media_positions is not None and role in ("comment", "publication"):
+            media_positions[id(node)] = position
     return rows
 
 
@@ -434,21 +450,46 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
         elif urlsplit(u).hostname in HOSTS and u not in links:
             links.append(u)
 
-    events = linearize((soup.body or soup).children)
-    cut = next((i for i, (_, t) in enumerate(events) if CLUES_MARKER.search(t)), None)
-    if cut is None:  # fall back to the "submit a clue" line
-        cut = next((i for i, (_, t) in enumerate(events) if SUBMIT_MARKER.search(t)), None)
-    if cut is None:
-        before, area = events, []
-    else:
-        before, area = events[:cut], events[cut + 1:]
-        while area and area[0][0] == "line" and not area[0][1].strip(" :.!"):
-            area.pop(0)
-        # Text that shares the marker's line ("...sent in: ashton: 01.10.01")
+    media_positions = {}
+    meta = inspect_media(soup, url, media_positions)
+    events = linearize((soup.body or soup).children, media_positions)
+    marker = next((i for i, (_, t) in enumerate(events) if CLUES_MARKER.search(t)), None)
+    submit = next((i for i, (_, t) in enumerate(events) if SUBMIT_MARKER.search(t)), None)
+    cut = marker if marker is not None else submit
+    start = None
+    # Some newer pages place the submission link after the actual discussion.
+    # A dated bold author header followed by preformatted prose identifies the
+    # discussion start independently of the placement of the submission link.
+    limit = cut if cut is not None else len(events)
+    for i, (kind, txt) in enumerate(events[:limit]):
+        if kind != "bold":
+            continue
+        following = next((t.strip() for k,t in events[i+1:min(i+5,limit)] if t.strip() and k != "attachment"), "")
+        if (HEADER.match(txt) or DATE_ONLY.match(following)) and any(k.startswith("pre") and t.strip() for k,t in events[i+1:limit]):
+            start = i
+            break
+    if start is not None:
+        before, area = events[:start], events[start:]
+    elif submit is not None and marker is not None and submit < marker:
+        before, area = events[:submit], events[submit+1:]
+    elif cut is not None:
+        before, area = events[:cut], events[cut+1:]
         rest = (CLUES_MARKER.split(events[cut][1], 1) + [""])[1].lstrip(" :")
         if rest.strip():
             area.insert(0, (events[cut][0], rest))
-    body_text = "\n".join(t for k, t in before if k != "hr" and t.strip()
+    else:
+        before, area = events, []
+    area = [(k,t) for k,t in area if not SUBMIT_MARKER.search(t) and not CLUES_MARKER.search(t)]
+    while area and (area[0][0] == "hr" or (area[0][0] == "line" and not area[0][1].strip(" :. !"))):
+        area.pop(0)
+    # Image roles follow the recovered discussion region, not just the link.
+    for k,t in before:
+        if k == "attachment":
+            meta[int(t)-1]["role"] = "publication"
+    for k,t in area:
+        if k == "attachment":
+            meta[int(t)-1]["role"] = "comment"
+    body_text = "\n".join(t for k, t in before if k not in ("hr", "attachment") and t.strip()
                           and not SUBMIT_MARKER.search(t)).strip()
     events = area
     raw = segment(events)
@@ -468,15 +509,19 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
             "words": len(text.split()),
             "is_reply": bool(reply and "reply" in text.split("\n", 1)[0].lower()),
             "split_by": ",".join(sorted(c.signals)),
+            "attachment_positions": c.attachments,
         })
+        for position in c.attachments:
+            meta[position-1]["comment_number"] = i
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
-    meta = inspect_media(soup, url)
     audit = {"comment_marker": cut is not None,
+             "discussion_before_marker": start is not None,
              "pre_tags": len(soup.find_all("pre")),
              "horizontal_rules": len(soup.find_all("hr")),
              "unattributed": sum(not c["author"] for c in comments),
              "undated": sum(not c["date"] for c in comments),
-             "header_candidates": header_like}
+             "header_candidates": header_like,
+             "unassigned_comment_images": sum(m["role"] == "comment" and m["comment_number"] is None for m in meta)}
     return ParsedPage(page_id, title, body_text, images, documents, links, comments, header_like, meta, audit)
 
 
@@ -514,7 +559,7 @@ CREATE TABLE pages (id TEXT PRIMARY KEY, label TEXT, date TEXT, updated TEXT, ur
 CREATE TABLE comments (page_id TEXT, n INTEGER, author TEXT, date_raw TEXT, date TEXT,
                        text TEXT, words INTEGER, is_reply INTEGER, split_by TEXT,
                        PRIMARY KEY (page_id, n));
-CREATE TABLE images (page_id TEXT, n INTEGER, url TEXT);
+CREATE TABLE images (page_id TEXT, n INTEGER, url TEXT, role TEXT, comment_number INTEGER);
 CREATE TABLE refs (src_page TEXT, src_comment INTEGER, dst_page TEXT);
 CREATE VIRTUAL TABLE comments_fts USING fts5(page_id UNINDEXED, n UNINDEXED, author, text);
 """
@@ -544,8 +589,9 @@ def save(pages: list[dict], parsed: dict[str, ParsedPage]) -> None:
             json.dumps(pp.documents) if pp else None, warn))
         if pp is None:
             continue
-        for i, u in enumerate(pp.images, 1):
-            db.execute("INSERT INTO images VALUES (?,?,?)", (p["id"], i, u))
+        for m in pp.image_properties:
+            if m["url"]:
+                db.execute("INSERT INTO images VALUES (?,?,?,?,?)", (p["id"], m["position"], m["url"], m["role"], m["comment_number"]))
         for c in pp.comments:
             db.execute("INSERT INTO comments VALUES (?,?,?,?,?,?,?,?,?)", (
                 c["page_id"], c["n"], c["author"], c["date_raw"], c["date"],
