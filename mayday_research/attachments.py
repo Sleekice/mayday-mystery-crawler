@@ -10,6 +10,7 @@ markers changes the comment count, the page is left alone and reported.
 """
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import urljoin, urlsplit, quote
 
@@ -31,6 +32,8 @@ KINDS = [("image", r"\.(jpe?g|gif|png|bmp|tiff?|webp)$"), ("pdf", r"\.pdf$"),
 
 def kind_of(url: str) -> str:
     path = urlsplit(url).path.lower()
+    if re.search(r"[\w.+-]+@[\w-]+\.[\w.]+$", path) or url.lower().startswith("mailto:"):
+        return "email"          # a mistyped mailto: link in the source; private, never fetched or published
     for k, rx in KINDS:
         if re.search(rx, path):
             return k
@@ -42,13 +45,29 @@ def kind_of(url: str) -> str:
     return "page"
 
 
-def mark_links(html: str, page_url: str):
-    """Return (marked_html, links) where links[k] = (url, anchor_text)."""
+HIDDEN = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+
+
+def _is_hidden(tag) -> bool:
+    for t in [tag] + list(tag.parents):
+        if getattr(t, "attrs", None) and (HIDDEN.search(t.get("style", "") or "") or t.has_attr("hidden")):
+            return True
+    return False
+
+
+def mark_links(html: str, page_url: str, hidden_out: list | None = None):
+    """Return (marked_html, links) where links[k] = (url, anchor_text).
+    Hidden anchors (display:none honeypots) are left untouched and reported in hidden_out."""
     soup = BeautifulSoup(html, "html.parser")
     links = []
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if href.lower().startswith(("mailto:", "javascript:", "#")) or "submitclue" in href.lower():
+        if _is_hidden(a):
+            if hidden_out is not None:
+                hidden_out.append((urljoin(page_url, href), a.get_text(" ", strip=True)))
+            continue
+        if not href or href.lower().startswith(("mailto:", "javascript:", "#")) or "submitclue" in href.lower():
+            # empty href="" (99-may1 wraps constants in links that go nowhere), in-page anchors, scripts
             continue
         if a.find("img"):                       # image links are handled via image_properties
             continue
@@ -66,7 +85,8 @@ def extract_page(rec, html, parsed):
     """Rows for the attachments table for one page, plus a warning or None."""
     from scrape import parse_page
     rows, warning = [], None
-    marked_html, links = mark_links(html, rec["url"])
+    hidden_links: list = []
+    marked_html, links = mark_links(html, rec["url"], hidden_links)
     owner = {}
     if links:
         marked = parse_page(rec["id"], rec["url"], marked_html)
@@ -87,18 +107,28 @@ def extract_page(rec, html, parsed):
         elif warning:
             add(0, dict(kind=kind_of(url), url=url, anchor_text=text, source="anchor", note="unassigned"))
 
+    honeypot_note = ("invisible link (1x1 image or display:none) next to '<!-- see notes about PH -->': "
+                     "an anti-spam honeypot, not puzzle content. Never fetch it.")
+    seen_hidden = set()
+    for url, text in hidden_links:
+        if url not in seen_hidden:
+            seen_hidden.add(url)
+            add(0, dict(kind="hidden_link", url=url, anchor_text=text, source="hidden_anchor", note=honeypot_note))
     for m in parsed.image_properties:
-        if m.get("role") != "comment" or not m.get("url"):
+        if not m.get("url") or m.get("role") not in ("comment", "hidden"):
             continue
         attrs = m.get("attrs") or {}
-        tiny = str(attrs.get("width", "")).strip() in ("0", "1", "2") or str(attrs.get("height", "")).strip() in ("0", "1", "2")
+        meta = {"position": m.get("position"), "filename": urlsplit(m["url"]).path.rsplit("/", 1)[-1],
+                "attrs": attrs, "linked_url": m.get("linked_url")}
+        if m.get("role") == "hidden":
+            if (m.get("linked_url") or m["url"]) not in seen_hidden:
+                add(0, dict(kind="hidden_link", url=m.get("linked_url") or m["url"], anchor_text=meta["filename"],
+                            source="img", note=honeypot_note, meta=meta))
+            continue
         n = m.get("comment_number") or 0
-        if tiny and m.get("linked_url"):
-            add(n, dict(kind="hidden_link", url=m["linked_url"], anchor_text=m["url"], source="img",
-                        note="1x1 image wrapping a link: likely a deliberate hidden link"))
-        else:
-            add(n, dict(kind="image", url=m["url"], anchor_text=attrs.get("alt", ""), source="img",
-                        note=f"links to {m['linked_url']}" if m.get("linked_url") else None))
+        add(n, dict(kind="image", url=m["url"], anchor_text=attrs.get("alt", ""), source="img", meta=meta,
+                    note=("links to " + m["linked_url"]) if m.get("linked_url") else
+                         (None if n else "image sits between comments; owner not established")))
 
     for c in parsed.comments:
         known = {r["url"] for r in per_comment.get(c["n"], [])}
@@ -121,7 +151,8 @@ def extract_page(rec, html, parsed):
     for n, items in per_comment.items():
         for k, r in enumerate(items, 1):
             rows.append(dict(page_id=rec["id"], comment_n=n, k=k, host=(urlsplit(r["url"]).hostname if r["url"] else None),
-                             note=r.get("note"), **{x: r[x] for x in ("kind", "url", "anchor_text", "source")}))
+                             note=r.get("note"), meta=json.dumps(r.get("meta")) if r.get("meta") else None,
+                             **{x: r[x] for x in ("kind", "url", "anchor_text", "source")}))
     return rows, warning
 
 
@@ -136,8 +167,8 @@ def run(db=None, pages=None):
         if warning:
             warnings.append((rec["id"], warning))
         for r in rows:
-            db.execute("""INSERT INTO attachments (page_id, comment_n, k, kind, url, anchor_text, source, host, note)
-                          VALUES (:page_id,:comment_n,:k,:kind,:url,:anchor_text,:source,:host,:note)""", r)
+            db.execute("""INSERT INTO attachments (page_id, comment_n, k, kind, url, anchor_text, source, host, note, meta)
+                          VALUES (:page_id,:comment_n,:k,:kind,:url,:anchor_text,:source,:host,:note,:meta)""", r)
     # keep earlier Wayback lookups
     db.execute("""UPDATE attachments SET wayback_url=(SELECT wayback_url FROM keep k WHERE k.url=attachments.url LIMIT 1),
                   wayback_checked=COALESCE((SELECT wayback_checked FROM keep k WHERE k.url=attachments.url LIMIT 1),0),
@@ -156,7 +187,7 @@ def wayback(db=None, http=None, check_live=False):
     db = db or connect()
     http = http or Http(db)
     rows = db.execute("""SELECT DISTINCT url, host FROM attachments
-                         WHERE url IS NOT NULL AND wayback_checked=0 AND kind NOT IN ('internal')""").fetchall()
+                         WHERE url IS NOT NULL AND wayback_checked=0 AND kind NOT IN ('internal', 'hidden_link', 'email')""").fetchall()
     print(f"wayback: checking {len(rows)} urls")
     for i, r in enumerate(rows, 1):
         live = None

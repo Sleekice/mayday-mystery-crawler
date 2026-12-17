@@ -8,6 +8,7 @@ Needs the Tesseract program (not just the Python package):
 from __future__ import annotations
 
 import io
+import json
 import re
 from pathlib import Path
 
@@ -67,45 +68,138 @@ def installed_langs():
     return [l for l in WANTED if l in have] or ["eng"]
 
 
+SCRIPTS = {"Greek": r"[\u0370-\u03ff\u1f00-\u1fff]", "Hebrew": r"[\u0590-\u05ff]", "Cyrillic": r"[\u0400-\u04ff]",
+           "Arabic": r"[\u0600-\u06ff]", "CJK": r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]",
+           "Cuneiform": r"[\U00012000-\U000123ff]", "Latin": r"[A-Za-z\u00c0-\u024f]"}
+MATH = re.compile(r"[\u2200-\u22ff\u2190-\u21ff\u00b1\u00d7\u00f7\u00b0\u221a\u221e\u2248\u2260\u03c0\u03c6\u03a3]|\d\s*[\^=+\u00d7/]\s*\d")
+
+
+def script_profile(text: str) -> dict:
+    """Characters per writing system, plus math notation, in an OCR result."""
+    prof = {k: len(re.findall(rx, text)) for k, rx in SCRIPTS.items()}
+    prof = {k: v for k, v in prof.items() if v}
+    m = len(MATH.findall(text))
+    if m:
+        prof["math"] = m
+    return prof
+
+
+def _variants(im):
+    """Clean-ups of the same scan. The original file is never modified."""
+    from PIL import ImageOps, ImageFilter
+    g = ImageOps.exif_transpose(im).convert("L")
+    scale = 2 if max(g.size) < 1600 else 1
+    big = g.resize((g.width * scale, g.height * scale)) if scale > 1 else g
+    yield "gray", big, scale
+    contrast = ImageOps.autocontrast(big, cutoff=1)
+    yield "autocontrast", contrast, scale
+    hist = contrast.histogram()
+    total = sum(hist)
+    mean = sum(i * h for i, h in enumerate(hist)) / max(total, 1)
+    yield "binary", contrast.filter(ImageFilter.MedianFilter(3)).point(lambda v: 255 if v > mean * 0.9 else 0), scale
+
+
+def _blocks(d, scale):
+    blocks: dict[tuple, dict] = {}
+    for j, word in enumerate(d["text"]):
+        if not word.strip() or float(d["conf"][j]) < 0:
+            continue
+        key = (d["block_num"][j], d["par_num"][j], d["line_num"][j])
+        b = blocks.setdefault(key, {"words": [], "conf": [], "x0": 1e9, "y0": 1e9, "x1": 0, "y1": 0})
+        b["words"].append(word)
+        b["conf"].append(float(d["conf"][j]))
+        x, y, w, h = (d[k][j] for k in ("left", "top", "width", "height"))
+        b["x0"], b["y0"] = min(b["x0"], x), min(b["y0"], y)
+        b["x1"], b["y1"] = max(b["x1"], x + w), max(b["y1"], y + h)
+    out = []
+    for key, b in sorted(blocks.items()):
+        text = " ".join(b["words"])
+        conf = sum(b["conf"]) / len(b["conf"])
+        if conf < 30 and len(text) < 4:
+            continue
+        out.append({"text": text, "conf": conf, "x": int(b["x0"] / scale), "y": int(b["y0"] / scale),
+                    "w": int((b["x1"] - b["x0"]) / scale), "h": int((b["y1"] - b["y0"]) / scale)})
+    return out
+
+
 def ocr(db=None, redo=False, langs=None):
+    """OCR every local scan with several clean-ups and page-layout modes; keep the best run's
+    blocks in ocr_blocks and log every run in ocr_runs. All of it is machine output, never verified."""
     import pytesseract
-    from PIL import Image, ImageOps
+    from PIL import Image
     db = db or connect()
+    db.execute("""CREATE TABLE IF NOT EXISTS ocr_runs (page_id TEXT, position INTEGER, variant TEXT, psm INTEGER,
+                  langs TEXT, words INTEGER, mean_conf REAL, chosen INTEGER, scripts TEXT, engine TEXT)""")
     langs = langs or installed_langs()
-    print(f"ocr: languages {'+'.join(langs)}")
+    engine = f"tesseract {pytesseract.get_tesseract_version()}"
+    print(f"ocr: {engine}; languages {'+'.join(langs)}")
     rows = db.execute("SELECT * FROM scans WHERE local_path IS NOT NULL" + ("" if redo else " AND ocr_done=0")).fetchall()
     for i, s in enumerate(rows, 1):
         im = Image.open(s["local_path"])
-        im = ImageOps.exif_transpose(im).convert("L")
-        scale = 2 if max(im.size) < 1600 else 1     # small scans read much better upscaled
-        if scale > 1:
-            im = im.resize((im.width * scale, im.height * scale))
-        d = pytesseract.image_to_data(im, lang="+".join(langs), output_type=pytesseract.Output.DICT, config="--psm 3")
-        blocks: dict[tuple, dict] = {}
-        for j, word in enumerate(d["text"]):
-            if not word.strip() or float(d["conf"][j]) < 0:
-                continue
-            key = (d["block_num"][j], d["par_num"][j], d["line_num"][j])
-            b = blocks.setdefault(key, {"words": [], "conf": [], "x0": 1e9, "y0": 1e9, "x1": 0, "y1": 0})
-            b["words"].append(word)
-            b["conf"].append(float(d["conf"][j]))
-            x, y, w, h = (d[k][j] for k in ("left", "top", "width", "height"))
-            b["x0"], b["y0"] = min(b["x0"], x), min(b["y0"], y)
-            b["x1"], b["y1"] = max(b["x1"], x + w), max(b["y1"], y + h)
+        def read(img, scale, psm, lang):
+            d = pytesseract.image_to_data(img, lang=lang, config=f"--psm {psm}", output_type=pytesseract.Output.DICT)
+            blocks = _blocks(d, scale)
+            words = sum(len(b["text"].split()) for b in blocks)
+            conf = (sum(b["conf"] * len(b["text"].split()) for b in blocks) / words) if words else 0.0
+            return blocks, words, conf
+
+        # 1) choose the clean-up and layout mode with fast single-language passes
+        probe = "eng" if "eng" in langs else langs[0]
+        runs, images = [], {}
+        for name, variant, scale in _variants(im):
+            images[name] = (variant, scale)
+            for psm in (3, 11):             # automatic layout; sparse text (ads scatter text around images)
+                blocks, words, conf = read(variant, scale, psm, probe)
+                runs.append({"variant": name, "psm": psm, "lang": probe, "blocks": blocks, "words": words, "conf": conf})
+        pick = max(runs, key=lambda r: r["conf"] * min(1.0, r["words"] / 8))
+        # 2) read the chosen version once with every installed language
+        variant, scale = images[pick["variant"]]
+        blocks, words, conf = read(variant, scale, pick["psm"], "+".join(langs))
+        best = {"variant": pick["variant"], "psm": pick["psm"], "lang": "+".join(langs), "blocks": blocks,
+                "words": words, "conf": conf}
+        if words == 0 and pick["words"]:
+            best = pick                     # the multilingual pass found nothing; keep the probe result
+        runs.append(best)
+        db.execute("DELETE FROM ocr_runs WHERE page_id=? AND position=?", (s["page_id"], s["position"]))
+        for r in runs:
+            text = " ".join(b["text"] for b in r["blocks"])
+            db.execute("INSERT INTO ocr_runs VALUES (?,?,?,?,?,?,?,?,?,?)", (
+                s["page_id"], s["position"], r["variant"], r["psm"], r["lang"], r["words"], round(r["conf"], 1),
+                int(r is best), json.dumps(script_profile(text)), engine))
         db.execute("DELETE FROM ocr_blocks WHERE page_id=? AND position=?", (s["page_id"], s["position"]))
-        for k, (key, b) in enumerate(sorted(blocks.items()), 1):
-            text = " ".join(b["words"])
-            conf = sum(b["conf"]) / len(b["conf"])
-            if conf < 30 and len(text) < 4:      # specks and border noise
-                continue
+        for k, b in enumerate(best["blocks"], 1):
             db.execute("INSERT INTO ocr_blocks VALUES (?,?,?,?,?,?,?,?,?,?)", (
-                s["page_id"], s["position"], k, text, conf,
-                int(b["x0"] / scale), int(b["y0"] / scale), int((b["x1"] - b["x0"]) / scale),
-                int((b["y1"] - b["y0"]) / scale), _confident(text)))
+                s["page_id"], s["position"], k, b["text"], b["conf"], b["x"], b["y"], b["w"], b["h"], _confident(b["text"])))
         db.execute("UPDATE scans SET ocr_done=1 WHERE page_id=? AND position=?", (s["page_id"], s["position"]))
         db.commit()
-        if i % 10 == 0 or i == len(rows):
+        if i % 5 == 0 or i == len(rows):
             print(f"  {i}/{len(rows)} scans read")
+
+
+def register_local_media(db=None, manifest=None):
+    """Use scans already cached in the repository (media/source-manifest.json) without downloading."""
+    from PIL import Image
+    db = db or connect()
+    manifest = manifest or (MEDIA.parent.parent / "media" / "source-manifest.json")
+    if not Path(manifest).exists():
+        print("scans: no media/source-manifest.json")
+        return 0
+    n = 0
+    for m in json.loads(Path(manifest).read_text(encoding="utf-8")):
+        path = Path(manifest).parent.parent / m["path"]
+        if not path.exists():
+            continue
+        exists = db.execute("SELECT local_path FROM scans WHERE page_id=? AND position=?", (m["id"], m["n"])).fetchone()
+        if exists and exists[0]:
+            continue
+        with Image.open(path) as im:
+            w, h = im.size
+        db.execute("INSERT OR REPLACE INTO scans (page_id, position, url, local_path, width, height, sha256) VALUES (?,?,?,?,?,?,?)",
+                   (m["id"], m["n"], m["url"], str(path), w, h, sha256(path.read_bytes())))
+        n += 1
+    db.commit()
+    print(f"scans: {n} cached repository images registered")
+    return n
 
 
 # ------------------------------------------------------------ language detection
@@ -146,6 +240,24 @@ def detect(text: str):
     return top.language.name.title(), float(top.value)
 
 
+ENGLISH_COMMON = set("""the of and to in is it that was for on are as with his they at be this have from or one had by
+word but not what all were we when your can said there use an each which she do how their if will up other about out many
+then them these so some her would make like him into time has look two more write go see number no way could people my
+than first been call who its now find long down day did get come made may part i you me he our us here just very also
+does seems looks think know because only where why any those after before again same really maybe perhaps another""".split())
+
+
+def _foreign_candidate(text: str) -> bool:
+    """Worth asking the language detector? Skips URLs, key=value lines and mostly-English text."""
+    t = text.strip()
+    if "://" in t or "www." in t or re.match(r"^\s*\w+\s*=", t):
+        return False
+    words = re.findall(r"[^\W\d_]+", t.lower())
+    if len(words) < 3:
+        return False
+    return sum(w in ENGLISH_COMMON for w in words) / len(words) < 0.2
+
+
 def comment_languages(db=None, pages=None):
     """Language of each comment, plus quoted or line-level stretches that are not English."""
     db = db or connect()
@@ -161,8 +273,10 @@ def comment_languages(db=None, pages=None):
             pieces = [a or b for a, b in pieces] + [ln for ln in c["text"].split("\n") if len(ln.strip()) >= 6]
             seen = set()
             for p in pieces:
+                if not _foreign_candidate(p):
+                    continue
                 l2, c2 = detect(p)
-                if l2 and l2 != "English" and c2 >= 0.3 and p not in seen:
+                if l2 and l2 != "English" and c2 >= 0.55 and p not in seen:
                     seen.add(p)
                     found += 1
                     db.execute("INSERT INTO languages VALUES (?,?,?,?,?,?)", (rec["id"], c["n"], "span", l2, c2, p.strip()[:200]))

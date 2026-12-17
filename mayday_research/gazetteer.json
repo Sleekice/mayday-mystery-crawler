@@ -379,6 +379,162 @@
    "aliases": [
     "Magellan"
    ]
+  },
+  {
+   "name": "Themistocles",
+   "hint": "Athenian",
+   "aliases": []
+  },
+  {
+   "name": "Plutarch",
+   "hint": "biographer",
+   "aliases": []
+  },
+  {
+   "name": "Charles George Gordon",
+   "hint": "British Army officer",
+   "aliases": [
+    "Gordon Pasha",
+    "Chinese Gordon"
+   ]
+  },
+  {
+   "name": "Hammurabi",
+   "hint": "king of Babylon",
+   "aliases": []
+  },
+  {
+   "name": "Gilgamesh",
+   "hint": "king of Uruk",
+   "aliases": []
+  },
+  {
+   "name": "Georg Wilhelm Friedrich Hegel",
+   "hint": "philosopher",
+   "aliases": [
+    "Hegel"
+   ]
+  },
+  {
+   "name": "John Bunyan",
+   "hint": "writer",
+   "aliases": [
+    "Bunyan"
+   ]
+  },
+  {
+   "name": "Paul Erdős",
+   "hint": "mathematician",
+   "aliases": [
+    "Paul Erdos",
+    "Erdos",
+    "Erdős"
+   ]
+  },
+  {
+   "name": "Carl Friedrich Gauss",
+   "hint": "mathematician",
+   "aliases": [
+    "Gauss"
+   ]
+  },
+  {
+   "name": "Leonhard Euler",
+   "hint": "mathematician",
+   "aliases": [
+    "Euler"
+   ]
+  },
+  {
+   "name": "Georg Cantor",
+   "hint": "mathematician",
+   "aliases": [
+    "Cantor"
+   ]
+  },
+  {
+   "name": "Richard Dedekind",
+   "hint": "mathematician",
+   "aliases": [
+    "Dedekind"
+   ]
+  },
+  {
+   "name": "Athanasius Kircher",
+   "hint": "Jesuit scholar",
+   "aliases": [
+    "Kircher"
+   ]
+  },
+  {
+   "name": "Gustavus Selenus",
+   "hint": "pseudonym",
+   "aliases": [
+    "Selenus"
+   ]
+  },
+  {
+   "name": "Martin Heidegger",
+   "hint": "philosopher",
+   "aliases": [
+    "Heidegger"
+   ]
+  },
+  {
+   "name": "Martin Chemnitz",
+   "hint": "Lutheran theologian",
+   "aliases": [
+    "Chemnitz"
+   ]
+  },
+  {
+   "name": "Johannes Widmann",
+   "hint": "mathematician",
+   "aliases": [
+    "Widmann"
+   ]
+  },
+  {
+   "name": "Kurt Gödel",
+   "hint": "logician",
+   "aliases": [
+    "Godel",
+    "Gödel"
+   ]
+  },
+  {
+   "name": "Pythagoras",
+   "hint": "philosopher",
+   "aliases": []
+  },
+  {
+   "name": "Eratosthenes",
+   "hint": "Greek polymath",
+   "aliases": []
+  },
+  {
+   "name": "Fibonacci",
+   "hint": "mathematician",
+   "aliases": [
+    "Leonardo of Pisa"
+   ]
+  },
+  {
+   "name": "Hugh Latimer",
+   "hint": "bishop",
+   "aliases": [
+    "Latimer"
+   ]
+  },
+  {
+   "name": "Lenin",
+   "hint": "revolutionary",
+   "aliases": []
+  },
+  {
+   "name": "Paul Simon",
+   "hint": "musician",
+   "aliases": []
   }
  ],
  "place": [
@@ -645,6 +801,95 @@
   {
    "name": "Plymouth",
    "hint": "Massachusetts",
+   "aliases": []
+  },
+  {
+   "name": "Kiribati",
+   "hint": "country",
+   "aliases": []
+  },
+  {
+   "name": "Recife",
+   "hint": "Brazil",
+   "aliases": []
+  },
+  {
+   "name": "Cairo",
+   "hint": "Egypt",
+   "aliases": []
+  },
+  {
+   "name": "Giza",
+   "hint": "Egypt",
+   "aliases": []
+  },
+  {
+   "name": "Boston",
+   "hint": "Massachusetts",
+   "aliases": []
+  },
+  {
+   "name": "Tucson",
+   "hint": "Arizona",
+   "aliases": []
+  },
+  {
+   "name": "Hekla",
+   "hint": "volcano",
+   "aliases": []
+  },
+  {
+   "name": "Vatnajökull",
+   "hint": "glacier",
+   "aliases": [
+    "Vatnajokull"
+   ]
+  },
+  {
+   "name": "Uruk",
+   "hint": "ancient city",
+   "aliases": []
+  },
+  {
+   "name": "Greenwich",
+   "hint": "London",
+   "aliases": []
+  },
+  {
+   "name": "Nogales",
+   "hint": "Arizona",
+   "aliases": []
+  },
+  {
+   "name": "Las Vegas",
+   "hint": "Nevada",
+   "aliases": []
+  },
+  {
+   "name": "Chartres",
+   "hint": "France",
+   "aliases": [
+    "Chartres Cathedral"
+   ]
+  },
+  {
+   "name": "Lisbon",
+   "hint": "Portugal",
+   "aliases": []
+  },
+  {
+   "name": "Denver",
+   "hint": "Colorado",
+   "aliases": []
+  },
+  {
+   "name": "Superstition Mountains",
+   "hint": "Arizona",
+   "aliases": []
+  },
+  {
+   "name": "Brussels",
+   "hint": "Belgium",
    "aliases": []
   }
  ],
@@ -957,6 +1202,326 @@
   {
    "name": "Fama Fraternitatis",
    "hint": "Rosicrucian",
+   "aliases": []
+  },
+  {
+   "name": "Code of Hammurabi",
+   "hint": "law code",
+   "aliases": []
+  },
+  {
+   "name": "Epic of Gilgamesh",
+   "hint": "epic poem",
+   "aliases": [
+    "Gilgamesh epic"
+   ]
+  },
+  {
+   "name": "The Pilgrim's Progress",
+   "hint": "Bunyan",
+   "aliases": [
+    "Pilgrim's Progress"
+   ]
+  },
+  {
+   "name": "Phenomenology of Spirit",
+   "hint": "Hegel",
+   "aliases": [
+    "Phenomenology of the Spirit",
+    "Phänomenologie des Geistes"
+   ]
+  },
+  {
+   "name": "Aeneid",
+   "hint": "Virgil",
+   "aliases": []
+  },
+  {
+   "name": "Foucault's Pendulum",
+   "hint": "Eco",
+   "aliases": []
+  },
+  {
+   "name": "The Crying of Lot 49",
+   "hint": "Pynchon",
+   "aliases": [
+    "Lot 49"
+   ]
+  },
+  {
+   "name": "Viam inveniam aut faciam",
+   "hint": "Latin phrase",
+   "aliases": [
+    "Viam Inveniemus Aut Faciemus"
+   ]
+  }
+ ],
+ "concept": [
+  {
+   "name": "Golden ratio",
+   "hint": "mathematics",
+   "aliases": [
+    "golden mean",
+    "phi"
+   ]
+  },
+  {
+   "name": "Pi",
+   "hint": "mathematical constant",
+   "aliases": [
+    "π"
+   ]
+  },
+  {
+   "name": "Fibonacci sequence",
+   "hint": "sequence",
+   "aliases": [
+    "Fibonacci numbers"
+   ]
+  },
+  {
+   "name": "Magic square",
+   "hint": "mathematics",
+   "aliases": [
+    "magic squares"
+   ]
+  },
+  {
+   "name": "Prime number",
+   "hint": "mathematics",
+   "aliases": [
+    "prime numbers",
+    "primes"
+   ]
+  },
+  {
+   "name": "Sieve of Eratosthenes",
+   "hint": "algorithm",
+   "aliases": [
+    "Seive of Eratosthenes"
+   ]
+  },
+  {
+   "name": "Julian day",
+   "hint": "astronomy",
+   "aliases": [
+    "Julian date",
+    "Julian dates",
+    "JD"
+   ]
+  },
+  {
+   "name": "Cuneiform",
+   "hint": "writing system",
+   "aliases": []
+  },
+  {
+   "name": "Enigma machine",
+   "hint": "cipher",
+   "aliases": [
+    "Enigma"
+   ]
+  },
+  {
+   "name": "Data Encryption Standard",
+   "hint": "cipher",
+   "aliases": [
+    "DES encryption"
+   ]
+  },
+  {
+   "name": "RSA (cryptosystem)",
+   "hint": "cryptosystem",
+   "aliases": [
+    "RSA"
+   ]
+  },
+  {
+   "name": "Caesar cipher",
+   "hint": "cipher",
+   "aliases": []
+  },
+  {
+   "name": "Vigenère cipher",
+   "hint": "cipher",
+   "aliases": [
+    "Vigenere cipher",
+    "Vigenere"
+   ]
+  },
+  {
+   "name": "Book cipher",
+   "hint": "cipher",
+   "aliases": []
+  },
+  {
+   "name": "Substitution cipher",
+   "hint": "cipher",
+   "aliases": [
+    "substitution cypher"
+   ]
+  },
+  {
+   "name": "Steganography",
+   "hint": "technique",
+   "aliases": []
+  },
+  {
+   "name": "Riemann zeta function",
+   "hint": "function",
+   "aliases": [
+    "zeta function"
+   ]
+  },
+  {
+   "name": "Hausdorff space",
+   "hint": "topology",
+   "aliases": [
+    "Hausdorff spaces"
+   ]
+  },
+  {
+   "name": "Eulerian path",
+   "hint": "graph theory",
+   "aliases": [
+    "Eulerian circuit",
+    "Euler path"
+   ]
+  },
+  {
+   "name": "Graph theory",
+   "hint": "mathematics",
+   "aliases": []
+  },
+  {
+   "name": "Abundant number",
+   "hint": "number theory",
+   "aliases": [
+    "abundant numbers"
+   ]
+  },
+  {
+   "name": "Salem number",
+   "hint": "algebraic integer",
+   "aliases": [
+    "Salem numbers",
+    "Salem constants"
+   ]
+  },
+  {
+   "name": "Mahler measure",
+   "hint": "polynomial",
+   "aliases": []
+  },
+  {
+   "name": "Gödel's incompleteness theorems",
+   "hint": "logic",
+   "aliases": [
+    "incompleteness theorem"
+   ]
+  },
+  {
+   "name": "Stern–Gerlach experiment",
+   "hint": "physics",
+   "aliases": [
+    "Stern-Gerlach",
+    "Stern Gerlach"
+   ]
+  },
+  {
+   "name": "Fabry–Pérot interferometer",
+   "hint": "optics",
+   "aliases": [
+    "Fabry-Perot",
+    "fabry perot resonator"
+   ]
+  },
+  {
+   "name": "Cyclotomic polynomial",
+   "hint": "polynomial",
+   "aliases": []
+  },
+  {
+   "name": "Diophantine equation",
+   "hint": "equation",
+   "aliases": [
+    "Diophantine equations"
+   ]
+  },
+  {
+   "name": "Möbius strip",
+   "hint": "surface",
+   "aliases": [
+    "Mobius strip"
+   ]
+  },
+  {
+   "name": "Quaternion",
+   "hint": "number system",
+   "aliases": [
+    "quaternions"
+   ]
+  },
+  {
+   "name": "Pythagorean theorem",
+   "hint": "geometry",
+   "aliases": []
+  },
+  {
+   "name": "Gematria",
+   "hint": "numerology",
+   "aliases": []
+  },
+  {
+   "name": "Isopsephy",
+   "hint": "numerology",
+   "aliases": []
+  },
+  {
+   "name": "Kabbalah",
+   "hint": "esoteric",
+   "aliases": [
+    "Qabalah",
+    "Cabala"
+   ]
+  },
+  {
+   "name": "Equation of time",
+   "hint": "astronomy",
+   "aliases": []
+  },
+  {
+   "name": "Greenwich Mean Time",
+   "hint": "time standard",
+   "aliases": [
+    "GMT"
+   ]
+  },
+  {
+   "name": "Logarithm",
+   "hint": "mathematics",
+   "aliases": [
+    "logarithms"
+   ]
+  },
+  {
+   "name": "Morse code",
+   "hint": "code",
+   "aliases": []
+  },
+  {
+   "name": "Semaphore",
+   "hint": "signalling",
+   "aliases": []
+  },
+  {
+   "name": "Chess",
+   "hint": "game",
+   "aliases": []
+  },
+  {
+   "name": "Tarot",
+   "hint": "cards",
    "aliases": []
   }
  ]

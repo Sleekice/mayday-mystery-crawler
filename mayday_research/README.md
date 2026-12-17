@@ -4,7 +4,19 @@ An add-on to `mayday_notebook/`. It reads the pages that `scrape.py` cached in `
 and uses the project's own `parse_page()`, so comment numbers always match. It writes to its own
 `data/research.sqlite`, which `scrape.py` never wipes. Your review decisions are safe there.
 
-## What you get
+## Public website data (v0.7)
+
+`python -m mayday_research export` writes `research/research-public.json` (schema:
+`research/research-public.schema.json`) and evidence crops in `research/crops/`. The public site
+(`index.html` with `assets/research.js`) reads them: map, profiles, connections, OCR explorer and review
+dashboard. That file never contains comment text, e-mail or IP addresses, honeypot URLs or your
+transcriptions; see the docstring in `export_public.py` and `docs/release-0.7/RELEASE.md`.
+
+New steps: `local-media` (OCR the scans already in `media/` without downloading), `cross` (connections
+with evidence classes: explicit, verified, machine, speculative), `verify` (attachment ownership against
+the raw HTML), `export`. `offline` runs everything that needs no network, ending with `export`.
+
+## What you get locally
 
 `data/explorer/index.html` is a private local site (no server needed, just open the file). It has five tabs:
 
@@ -50,7 +62,10 @@ Every network response is cached, so later runs are fast. Individual steps:
 | `entities` | people, places, groups, events, works, Bible refs | no |
 | `link` / `enrich` | Wikidata match, life facts, works, inventions, books | wikidata, openlibrary |
 | `echoes` | publication dates matching historical dates | no |
-| `build` | write the explorer | no |
+| `cross` | connections between publications, with evidence classes and a chance baseline for date echoes | no |
+| `verify` | check which comment owns each link against the raw HTML | no |
+| `build` | write the private explorer | no |
+| `export` | write the public dataset for the website | no |
 
 `python -m mayday_research offline` re-runs everything that needs no network (handy after you fix the parser).
 

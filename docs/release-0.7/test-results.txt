@@ -1,0 +1,92 @@
+Leitmotiv v0.7 test results — 2026-12-17T18:33Z
+Environment: Python 3.13.18, tesseract 5.3.4, OpenCV 5.0.0, jsonschema 4.26.0, Google Chrome headless via Playwright
+Source data: owner-supplied data/raw (128 pages + index), media/ (30 scans). No network access to the original site, Wikidata, archive.org or Open Library.
+
+$ python -m unittest discover -s tests -v
+test_comments_and_media (test_crawler.CrawlerTests.test_comments_and_media) ... ok
+test_parse (test_crawler.CrawlerTests.test_parse) ... ok
+test_scope (test_crawler.CrawlerTests.test_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.006s
+
+OK
+
+$ cd mayday_notebook && python -m unittest test_scrape test_layouts -v
+test_bold_pre (test_scrape.ParseTests.test_bold_pre) ... ok
+test_comment_attachments_by_occurrence (test_scrape.ParseTests.test_comment_attachments_by_occurrence) ... ok
+test_discussion_before_submission_link (test_scrape.ParseTests.test_discussion_before_submission_link) ... ok
+test_helpers (test_scrape.ParseTests.test_helpers) ... ok
+test_hr (test_scrape.ParseTests.test_hr) ... ok
+test_index (test_scrape.ParseTests.test_index) ... ok
+test_nested_pre_legacy (test_scrape.ParseTests.test_nested_pre_legacy) ... ok
+test_plain_br (test_scrape.ParseTests.test_plain_br) ... ok
+test_undated_comment_and_source_media_roles (test_scrape.ParseTests.test_undated_comment_and_source_media_roles) ... ok
+test_author_from_submission_form_field (test_layouts.Layouts.test_author_from_submission_form_field) ... ok
+test_bold_date_then_name (test_layouts.Layouts.test_bold_date_then_name) ... ok
+test_date_line_before_bold_name (test_layouts.Layouts.test_date_line_before_bold_name) ... ok
+test_dated_note_with_bold_emphasis (test_layouts.Layouts.test_dated_note_with_bold_emphasis) ... ok
+test_from_prefix_inside_list_item (test_layouts.Layouts.test_from_prefix_inside_list_item) ... ok
+test_hidden_honeypot_is_not_comment_content (test_layouts.Layouts.test_hidden_honeypot_is_not_comment_content) ... ok
+test_inline_bold_is_emphasis (test_layouts.Layouts.test_inline_bold_is_emphasis) ... ok
+test_ip_line_and_broken_tag_and_bad_date (test_layouts.Layouts.test_ip_line_and_broken_tag_and_bad_date) ... ok
+test_mention_of_submit_a_clue_is_kept (test_layouts.Layouts.test_mention_of_submit_a_clue_is_kept) ... ok
+test_pre_author_and_inline_webmaster (test_layouts.Layouts.test_pre_author_and_inline_webmaster) ... ok
+test_quoted_header_line_does_not_split (test_layouts.Layouts.test_quoted_header_line_does_not_split) ... ok
+test_role_heading_signature_reply_duplicate (test_layouts.Layouts.test_role_heading_signature_reply_duplicate) ... ok
+test_sentence_pseudonym_with_date_and_pre (test_layouts.Layouts.test_sentence_pseudonym_with_date_and_pre) ... ok
+test_submission_form_name_lines (test_layouts.Layouts.test_submission_form_name_lines) ... ok
+test_submission_hidden_in_html_comment (test_layouts.Layouts.test_submission_hidden_in_html_comment) ... ok
+test_two_submissions_in_one_pre (test_layouts.Layouts.test_two_submissions_in_one_pre) ... ok
+test_zero_comment_page_is_parsed_not_failed (test_layouts.Layouts.test_zero_comment_page_is_parsed_not_failed) ... ok
+test_22_jun25 (test_layouts.RealPages.test_22_jun25) ... ok
+test_81_aug24 (test_layouts.RealPages.test_81_aug24) ... ok
+test_83_nov22 (test_layouts.RealPages.test_83_nov22) ... ok
+test_fixed_pages (test_layouts.RealPages.test_fixed_pages) ... ok
+test_zero_pages (test_layouts.RealPages.test_zero_pages) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 0.109s
+
+OK
+
+$ PYTHONPATH=mayday_notebook python -m unittest mayday_research.test_research mayday_research.test_engine -v
+test_pipeline (mayday_research.test_research.EndToEnd.test_pipeline) ... attachments: 4 found {'hidden_link': 1, 'image': 1, 'lost_link': 1, 'page': 1}
+ok
+test_decimal_with_degree_minute_alternative (mayday_research.test_engine.Coordinates.test_decimal_with_degree_minute_alternative) ... ok
+test_out_of_range_is_ignored (mayday_research.test_engine.Coordinates.test_out_of_range_is_ignored) ... ok
+test_words_and_dms_and_urls (mayday_research.test_engine.Coordinates.test_words_and_dms_and_urls) ... ok
+test_anniversary_baseline_is_reported_not_asserted (mayday_research.test_engine.Cross.test_anniversary_baseline_is_reported_not_asserted) ... ok
+test_visual_match_finds_the_same_symbol_and_rejects_texture (mayday_research.test_engine.Cross.test_visual_match_finds_the_same_symbol_and_rejects_texture) ... ok
+test_constants (mayday_research.test_engine.Numbers.test_constants) ... ok
+test_find_orders_and_does_not_overlap (mayday_research.test_engine.Numbers.test_find_orders_and_does_not_overlap) ... ok
+test_julian_day (mayday_research.test_engine.Numbers.test_julian_day) ... ok
+test_attachment_ownership_mostly_verified (mayday_research.test_engine.RealData.test_attachment_ownership_mostly_verified) ... attachment ownership: 670 agree, 14 to review, 5 not located literally
+ok
+test_connection_classes (mayday_research.test_engine.RealData.test_connection_classes) ... ok
+test_counts (mayday_research.test_engine.RealData.test_counts) ... ok
+test_explicit_coordinates_from_83_nov22 (mayday_research.test_engine.RealData.test_explicit_coordinates_from_83_nov22) ... ok
+test_frontend_reads_what_export_writes (mayday_research.test_engine.RealData.test_frontend_reads_what_export_writes) ... ok
+test_honeypot_is_page_level_and_never_published (mayday_research.test_engine.RealData.test_honeypot_is_page_level_and_never_published) ... ok
+test_no_personal_data_or_comment_text_in_public_export (mayday_research.test_engine.RealData.test_no_personal_data_or_comment_text_in_public_export) ... ok
+test_schema (mayday_research.test_engine.RealData.test_schema) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 9.118s
+
+OK
+
+$ python mayday_notebook/verify_comments.py
+128 pages; 3080 comments; 5 of 331106 source words not captured (0.002%)
+issues: {'suspicious_author': 10, 'duplicate': 10, 'tiny_comment': 18, 'possible_merge': 13, 'dropped_text': 3}
+most uncaptured words: [('92-dec2', 4), ('89-may1', 1)]
+
+$ CHROME=… LEAFLET_DIR=… python tests/browser_smoke.py data/private-publications.json
+publication records              128
+entity list rows                 500
+connection rows                  376
+review stats                     8
+map list rows                    98
+research index in reader         34
+highlighted names (private)      114
+exit code: 0

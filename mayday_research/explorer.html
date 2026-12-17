@@ -190,7 +190,7 @@ function attHtml(a) {
   const url = a.wayback_url || a.url;
   if (a.kind === "lost_link") return `<div class="att lost_link"><span class="k">lost link</span>${esc(a.anchor_text)}</div>`;
   if (a.kind === "hidden_link") return `<div class="att hidden_link"><span class="k">hidden link</span>
-     <span>A tiny invisible image (${esc(a.anchor_text)}) links to <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.url)}</a></span></div>`;
+     <span>Invisible anti-spam honeypot link on this page (${esc(a.anchor_text || "hidden")}). Not puzzle content; not linked so it is never followed.</span></div>`;
   const status = a.wayback_url ? `<a href="${esc(safeUrl(a.wayback_url))}" target="_blank" rel="noopener">archived copy</a>`
     : a.wayback_checked ? "no archived copy" : "";
   const img = a.kind === "image" ? `<img loading="lazy" src="${esc(safeUrl(url))}" alt="" onerror="this.replaceWith(document.createTextNode('(image did not load)'))">` : "";
@@ -398,7 +398,7 @@ function renderClues() {
   const scrip = D.entities.filter(e => e.kind === "scripture").sort((a, b) => b.m.length - a.m.length);
   const row = (x, extra) => `<tr><td><a href="#" data-goto="${esc(x.p.id)}|${x.c ? x.c.n : ""}">${esc(x.p.label)}</a>${x.c ? ` #${x.c.n} ${esc(x.c.a || "")}` : ""}</td><td>${extra}</td></tr>`;
   $("#cluesView").innerHTML = `
-   <div class="section"><h3>Hidden links (${hidden.length})</h3><p class="meta">Invisible 1×1 images wrapping a link. These look deliberate.</p>
+   <div class="section"><h3>Invisible honeypot links (${hidden.length})</h3><p class="meta">Invisible links placed next to "&lt;!-- see notes about PH --&gt;": an anti-spam trap for e-mail harvesting bots, not puzzle content. Do not open or crawl them.</p>
      <table class="grid">${hidden.map(x => row(x, `<a href="${esc(safeUrl(x.a.url))}" target="_blank" rel="noopener">${esc(x.a.url)}</a>`)).join("")}</table></div>
    <div class="section"><h3>Date echoes (${D.echoes.length})</h3><p class="meta">A publication date sharing a month and day with a date tied to something mentioned. Hypotheses only. Wikidata uses the Julian calendar for many pre-1582 dates, so double-check those.</p>
      <table class="grid">${D.echoes.map(x => `<tr><td><a href="#" data-goto="${esc(x.page_id)}|">${esc(PAGE[x.page_id]?.label || x.page_id)}</a></td><td><a href="#" data-thing="${x.entity_id}">${esc(x.label)}</a></td></tr>`).join("")}</table></div>

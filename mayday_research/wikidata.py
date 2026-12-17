@@ -89,6 +89,25 @@ def _hints():
     return {(k, it["name"]): it.get("hint") for k, items in GAZ.items() for it in items}
 
 
+def ranked(kind, name, hint, candidates):
+    """Every candidate with a score and the reasons for it, best first."""
+    out = []
+    words = [w.lower() for w in re.findall(r"\w+", hint or "") if len(w) > 2]
+    for i, c in enumerate(candidates):
+        reasons, score = [], 0.3 - 0.03 * i
+        if kind == "person" and "Q5" in _ids(c, "P31"):
+            score += 0.25; reasons.append("is a human")
+        if kind == "place" and _coords(c):
+            score += 0.25; reasons.append("has coordinates")
+        if (_label(c) or "").lower() == name.lower():
+            score += 0.15; reasons.append("exact label")
+        if words and any(w in _desc(c).lower() for w in words):
+            score += 0.3; reasons.append(f"description matches '{hint}'")
+        out.append({"qid": c["id"], "label": _label(c), "description": _desc(c), "score": round(min(score, 0.99), 2),
+                    "reasons": reasons})
+    return sorted(out, key=lambda x: -x["score"])
+
+
 def choose(kind, name, hint, candidates):
     """Pick a Wikidata item from search results. Returns (qid, confidence) or (None, 0)."""
     def ok(ent):
@@ -115,14 +134,19 @@ def link(db=None, http=None):
     http = http or Http(db)
     hints = _hints()
     rows = db.execute("""SELECT id, kind, name FROM entities WHERE qid IS NULL AND status!='rejected'
-                         AND kind IN ('person','place','group','event','work')""").fetchall()
+                         AND kind IN ('person','place','group','event','work','concept')""").fetchall()
     print(f"wikidata link: {len(rows)} entities to look up")
     linked = 0
     for i, r in enumerate(rows, 1):
         res = http.json(API + "action=wbsearchentities&language=en&limit=7&type=item&search=" + quote(r["name"]))
         ids = [s["id"] for s in (res or {}).get("search", [])]
         cands = get_entities(http, ids, "labels|descriptions|claims") if ids else {}
-        qid, conf = choose(r["kind"], r["name"], hints.get((r["kind"], r["name"])), [cands[q] for q in ids if q in cands])
+        cand_list = [cands[q] for q in ids if q in cands]
+        qid, conf = choose(r["kind"], r["name"], hints.get((r["kind"], r["name"])), cand_list)
+        alts = ranked(r["kind"], r["name"], hints.get((r["kind"], r["name"])), cand_list)
+        # Kept even when one is chosen: the choice is a proposal, never treated as correct.
+        db.execute("UPDATE entities SET alternatives=? WHERE id=?",
+                   (json.dumps({"chosen": qid, "confidence": conf, "candidates": alts[:5]}), r["id"]))
         if qid:
             db.execute("UPDATE entities SET qid=? WHERE id=?", (qid, r["id"]))
             linked += 1
@@ -136,7 +160,7 @@ def link(db=None, http=None):
 def enrich(db=None, http=None, books=True, refresh=False):
     db = db or connect()
     http = http or Http(db)
-    rows = db.execute("SELECT * FROM entities WHERE qid IS NOT NULL AND status!='rejected'"
+    rows = db.execute("SELECT * FROM entities WHERE qid IS NOT NULL AND status!='rejected' AND kind NOT IN ('coordinate','number','scripture')"
                       + ("" if refresh else " AND data IS NULL")).fetchall()
     print(f"wikidata enrich: {len(rows)} entities")
     ents = get_entities(http, [r["qid"] for r in rows])
@@ -175,16 +199,16 @@ def enrich(db=None, http=None, books=True, refresh=False):
             data["works"].append({"qid": q, "label": _label(refs.get(q)), "note": "notable work"})
         if r["kind"] == "person":
             _sparql_works(http, r["qid"], data)
-        if books and r["kind"] in ("person", "event", "work", "group", "place"):
+        if books and r["kind"] in ("person", "event", "work", "group", "place", "concept"):
             data["books"] = _books(http, data["label"] or r["name"])
         latlon = _coords(e)
         if not latlon and r["kind"] == "event":
             latlon = next(((p["lat"], p["lon"]) for p in data["places"] if p["lat"] is not None), None)
         if not latlon and r["kind"] == "place":
             latlon = _nominatim(http, r["name"])
-        db.execute("UPDATE entities SET data=?, lat=?, lon=? WHERE id=?",
+        db.execute("UPDATE entities SET data=?, lat=?, lon=?, coord_source=? WHERE id=?",
                    (json.dumps(data, ensure_ascii=False), latlon[0] if latlon else None,
-                    latlon[1] if latlon else None, r["id"]))
+                    latlon[1] if latlon else None, ("inferred:wikidata" if latlon else None), r["id"]))
     db.commit()
     print("wikidata enrich: done")
 

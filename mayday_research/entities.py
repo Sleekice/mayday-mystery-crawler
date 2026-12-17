@@ -68,6 +68,100 @@ def scripture_refs(text: str):
         yield m.start(), m.end(), ref
 
 
+# ------------------------------------------------------------------ coordinates, numbers, dates
+
+_NS = r"(?P<{0}h>[NS]|North|South)"
+_EW = r"(?P<{0}h>[EW]|East|West)"
+COORD_DECIMAL = re.compile(
+    r"(?<![\d.])(?P<lat>\d{1,2}(?:\.\d+)?)\s*(?:°|deg\.?)?\s*" + _NS.format("lat") + r"\.?\s*,?\s*(?:and\s+|by\s+)?"
+    r"(?P<lon>\d{1,3}(?:\.\d+)?)\s*(?:°|deg\.?)?\s*" + _EW.format("lon") + r"\b", re.I)
+COORD_DMS = re.compile(
+    r"(?P<la>\d{1,2})\s*°\s*(?P<lam>\d{1,2})\s*['\u2032]\s*(?:(?P<las>\d{1,2}(?:\.\d+)?)\s*[\"\u2033])?\s*(?P<lah>[NS])\.?,?\s*"
+    r"(?P<lo>\d{1,3})\s*°\s*(?P<lom>\d{1,2})\s*['\u2032]\s*(?:(?P<los>\d{1,2}(?:\.\d+)?)\s*[\"\u2033])?\s*(?P<loh>[EW])\b", re.I)
+COORD_URL = re.compile(r"(?:latitude|lat|mlat)=(?P<lat>-?\d{1,2}\.\d+).{0,80}?(?:longitude|lon|lng|mlon)=(?P<lon>-?\d{1,3}\.\d+)"
+                       r"|(?:@|[?&](?:ll|sll|cbll|q|center|daddr|saddr)=)(?P<lat2>-?\d{1,2}\.\d{3,}),\+?(?P<lon2>-?\d{1,3}\.\d{3,})", re.I)
+COORD_INFO: dict[str, dict] = {}     # entity name -> {"lat","lon","alternatives","source"}
+
+
+def _signed(v, h):
+    return -v if h[0].upper() in "SW" else v
+
+
+def coordinates(text: str, source: str = "text"):
+    """Explicit coordinates. Decimal-looking values like '40.40 N, 73.50 W' are ambiguous
+    (decimal degrees, or 40°40'?): the decimal reading is primary, the other kept as an alternative."""
+    for m in COORD_DECIMAL.finditer(text):
+        lat, lon = float(m["lat"]), float(m["lon"])
+        if lat > 90 or lon > 180:
+            continue
+        la, lo = _signed(lat, m["lath"]), _signed(lon, m["lonh"])
+        name = f"{m['lat']} {m['lath'][0].upper()}, {m['lon']} {m['lonh'][0].upper()}"
+        alts = []
+        fl, fo = m["lat"].partition(".")[2], m["lon"].partition(".")[2]
+        if fl and fo and len(fl) <= 2 and len(fo) <= 2 and int(fl) < 60 and int(fo) < 60:
+            dm = (_signed(int(lat) + int(fl.ljust(2, "0")) / 60, m["lath"]), _signed(int(lon) + int(fo.ljust(2, "0")) / 60, m["lonh"]))
+            alts.append({"reading": "degrees and minutes", "lat": round(dm[0], 5), "lon": round(dm[1], 5)})
+        COORD_INFO[name] = {"lat": la, "lon": lo, "reading": "decimal degrees", "alternatives": alts, "source": source}
+        yield m.start(), m.end(), name
+    for m in COORD_DMS.finditer(text):
+        lat = int(m["la"]) + int(m["lam"]) / 60 + float(m["las"] or 0) / 3600
+        lon = int(m["lo"]) + int(m["lom"]) / 60 + float(m["los"] or 0) / 3600
+        name = " ".join(m.group(0).split())
+        COORD_INFO[name] = {"lat": _signed(lat, m["lah"]), "lon": _signed(lon, m["loh"]), "reading": "degrees, minutes, seconds",
+                            "alternatives": [], "source": source}
+        yield m.start(), m.end(), name
+    for m in COORD_URL.finditer(text):
+        lat, lon = float(m["lat"] or m["lat2"]), float(m["lon"] or m["lon2"])
+        if abs(lat) > 90 or abs(lon) > 180 or (abs(lat) < 0.5 and abs(lon) < 0.5):
+            continue
+        name = f"{lat:.4f}, {lon:.4f}"
+        COORD_INFO[name] = {"lat": lat, "lon": lon, "reading": "map link parameters", "alternatives": [], "source": "url"}
+        yield m.start(), m.end(), name
+
+
+CONSTANTS = [(r"3\.14159\d*|3\.1415(?!\d)|3\.141(?!\d)", "π (pi)"), (r"1\.6180\d*|1\.618(?!\d)", "φ (golden ratio)"),
+             (r"0\.6180\d*|0\.618(?!\d)", "1/φ (golden ratio conjugate)"), (r"2\.71828\d*|2\.718(?!\d)", "e (Euler's number)"),
+             (r"1\.41421\d*|1\.414(?!\d)", "√2"), (r"1\.73205\d*", "√3"), (r"0\.57721\d*", "Euler–Mascheroni constant γ"),
+             (r"0\.91596\d*|0\.9159(?!\d)", "Catalan's constant G"), (r"1\.20205\d*", "Apéry's constant ζ(3)"),
+             (r"6\.674\d*", "gravitational constant G (×10⁻¹¹)"), (r"299,?792,?458", "speed of light (m/s)")]
+_CONST_RX = [(re.compile(r"(?<![\d.])(?:" + rx + r")"), name) for rx, name in CONSTANTS]
+JULIAN = re.compile(r"(?<![\d.])(2[34]\d{5}(?:\.\d+)?)(?![\d.])")
+NUMBER_INFO: dict[str, dict] = {}
+
+
+def jd_to_utc(jd: float) -> str:
+    """Julian Day -> proleptic Gregorian date and time (UTC), Fliegel & Van Flandern."""
+    z = int(jd + 0.5)
+    f = jd + 0.5 - z
+    a = z
+    if z >= 2299161:
+        alpha = int((z - 1867216.25) / 36524.25)
+        a = z + 1 + alpha - alpha // 4
+    b = a + 1524
+    c = int((b - 122.1) / 365.25)
+    d = int(365.25 * c)
+    e = int((b - d) / 30.6001)
+    day = b - d - int(30.6001 * e)
+    month = e - 1 if e < 14 else e - 13
+    year = c - 4716 if month > 2 else c - 4715
+    minutes = round(f * 1440)
+    return f"{year:04d}-{month:02d}-{day:02d} {minutes // 60:02d}:{minutes % 60:02d} UTC"
+
+
+def numbers(text: str):
+    for rx, name in _CONST_RX:
+        for m in rx.finditer(text):
+            NUMBER_INFO[name] = {"kind": "constant"}
+            yield m.start(), m.end(), name
+    for m in JULIAN.finditer(text):
+        jd = float(m[1])
+        utc = jd_to_utc(jd)
+        name = f"JD {m[1]}"
+        NUMBER_INFO[name] = {"kind": "julian_day", "utc": utc,
+                             "note": "a 7-digit number starting 23/24 read as a Julian Day; it may be something else"}
+        yield m.start(), m.end(), name
+
+
 def _gaz_patterns():
     pats = []
     for kind, items in GAZ.items():
@@ -85,6 +179,8 @@ def _gaz_patterns():
 _PATS = _gaz_patterns()
 SPACY_KINDS = {"PERSON": "person", "GPE": "place", "LOC": "place", "FAC": "place", "ORG": "group",
                "NORP": "group", "EVENT": "event", "WORK_OF_ART": "work"}
+# kinds that are matched to Wikidata; coordinates, numbers and Bible references are computed locally
+LINKABLE = ("person", "place", "group", "event", "work", "concept")
 _nlp = None
 
 
@@ -119,6 +215,14 @@ def find(text: str, use_spacy: bool = True):
     for s, e, ref in scripture_refs(text):
         taken.append((s, e))
         yield "scripture", ref, s, e, "scripture", 0.9
+    for s, e, name in coordinates(text):
+        if not any(a < e and s < b for a, b in taken):
+            taken.append((s, e))
+            yield "coordinate", name, s, e, "coordinate", 0.9
+    for s, e, name in numbers(text):
+        if not any(a < e and s < b for a, b in taken):
+            taken.append((s, e))
+            yield "number", name, s, e, "number", 0.6 if name.startswith("JD") else 0.75
     hits = []
     for kind, name, rx, conf in _PATS:
         for m in rx.finditer(text):
@@ -183,6 +287,24 @@ def run(db=None, pages=None, use_spacy=True):
         for kind, name, s, e, method, conf in find(b["text"], use_spacy):
             add(kind, name, b["page_id"], None, "ocr", s + b["block"] * 10000, e + b["block"] * 10000,
                 b["text"], method, conf * min(1, (b["conf"] or 50) / 80), b["position"], (b["x"], b["y"], b["w"], b["h"]))
+    # Coordinates found in attachment URLs (map links), owned by their comment
+    try:
+        att = db.execute("SELECT page_id, comment_n, url FROM attachments WHERE url IS NOT NULL AND kind != 'hidden_link'").fetchall()
+    except Exception:
+        att = []
+    for a in att:
+        for s, e, name in coordinates(a["url"], source="url"):
+            add("coordinate", name, a["page_id"], a["comment_n"] or None, "attachment", None, None,
+                a["url"][:200], "coordinate-url", 0.9)
+    for name, info in COORD_INFO.items():
+        db.execute("""UPDATE entities SET lat=?, lon=?, coord_source=?, alternatives=?,
+                      data=COALESCE(data, ?) WHERE kind='coordinate' AND name=?""",
+                   (info["lat"], info["lon"], "explicit:" + info["source"], json.dumps(info["alternatives"]),
+                    json.dumps({"reading": info["reading"]}), name))
+    for name, info in NUMBER_INFO.items():
+        db.execute("UPDATE entities SET data=? WHERE kind='number' AND name=?", (json.dumps(info), name))
+    for kind in ("coordinate", "number", "scripture"):
+        db.execute("UPDATE entities SET category=? WHERE kind=? AND category IS NULL", (kind, kind))
     # Forget entities that no longer have any mention and were never reviewed
     db.execute("""DELETE FROM entities WHERE status='proposed'
                   AND id NOT IN (SELECT DISTINCT entity_id FROM mentions)""")

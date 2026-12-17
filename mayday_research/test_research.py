@@ -138,7 +138,9 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(att[(1, "image")]["source"], "anchor")
         self.assertIn((2, "lost_link"), att)
         self.assertEqual(att[(1, "page")]["url"], "http://www.example.org/notes.html")
-        self.assertEqual(att[(3, "hidden_link")]["url"], "http://www.maydaymystery.org/mayday/stick/reachcircuit.php")
+        # the 1x1 honeypot belongs to the page, never to a comment
+        self.assertEqual(att[(0, "hidden_link")]["url"], "http://www.maydaymystery.org/mayday/stick/reachcircuit.php")
+        self.assertNotIn((3, "hidden_link"), att)
 
         attachments.wayback(db, http)
         wb = db.execute("SELECT wayback_url FROM attachments WHERE url LIKE '%geocities%'").fetchone()[0]

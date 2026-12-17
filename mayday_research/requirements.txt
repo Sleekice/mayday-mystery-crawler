@@ -3,4 +3,9 @@ beautifulsoup4>=4.12
 Pillow>=10
 pytesseract>=0.3.10        # also install the Tesseract program itself, see README
 lingua-language-detector>=2.0
-# optional, better name-finding:  pip install spacy && python -m spacy download en_core_web_sm
+# optional:
+#   opencv-python-headless>=4.8   visual matching of recurring symbols across scans (cross step)
+#   jsonschema>=4                 validates research/research-public.json in the tests
+#   playwright>=1.40              tests/browser_smoke.py (then: python -m playwright install chromium)
+#   spacy>=3.7                    more name finding (then: python -m spacy download en_core_web_sm)
+# For ancient Greek and Latin in the ads, also install the Tesseract models "grc" and "lat".

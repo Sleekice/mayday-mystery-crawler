@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sleekice.github.io/mayday-mystery-crawler/research/research-public.schema.json",
+  "title": "Leitmotiv public research index",
+  "type": "object",
+  "required": ["schema", "generated_at", "notice", "counts", "publications", "entities", "mentions", "connections"],
+  "properties": {
+    "schema": {"const": "leitmotiv-research/1"},
+    "generated_at": {"type": "string"},
+    "notice": {"type": "string"},
+    "counts": {"type": "object", "required": ["publications", "entities", "mentions", "connections", "ocr_scans"],
+      "additionalProperties": {"type": "integer", "minimum": 0}},
+    "publications": {"type": "object", "additionalProperties": {"$ref": "#/$defs/publication"}},
+    "entities": {"type": "array", "items": {"$ref": "#/$defs/entity"}},
+    "mentions": {"type": "array", "items": {"$ref": "#/$defs/mention"}},
+    "connections": {"type": "array", "items": {"$ref": "#/$defs/connection"}}
+  },
+  "$defs": {
+    "publication": {
+      "type": "object",
+      "required": ["id", "label", "comments", "page_attachments", "ocr", "colours", "hidden_submissions"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^\\d{2}-[a-z]+\\d{1,2}(-\\d+)?$"},
+        "label": {"type": "string"},
+        "date": {"type": ["string", "null"]},
+        "hidden_submissions": {"type": "integer", "minimum": 0},
+        "comments": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
+          "additionalProperties": {"type": "object", "additionalProperties": false, "properties": {
+            "attachments": {"type": "array", "items": {"$ref": "#/$defs/attachment"}},
+            "mentions": {"type": "array", "items": {"type": "integer"}},
+            "language": {"type": "string"},
+            "flags": {"type": "array", "items": {"type": "string"}}}}},
+        "page_attachments": {"type": "array", "items": {"$ref": "#/$defs/attachment"}},
+        "ocr": {"type": "array", "items": {"type": "object", "required": ["scan", "status", "blocks"], "properties": {
+          "scan": {"type": "integer"}, "status": {"const": "machine OCR, unverified"},
+          "src": {"type": ["string", "null"], "pattern": "^media/"},
+          "blocks": {"type": "array", "items": {"type": "object", "required": ["t", "c", "x", "y", "w", "h"]}}}}},
+        "colours": {"type": "array"}
+      }
+    },
+    "attachment": {
+      "type": "object", "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["image", "page", "pdf", "map", "audio", "video", "archive", "document", "internal", "hidden_link"]},
+        "url": {"type": ["string", "null"], "pattern": "^(https?|ftp)://"},
+        "wayback": {"type": ["string", "null"]},
+        "text": {"type": ["string", "null"]}
+      }
+    },
+    "entity": {
+      "type": "object", "required": ["id", "kind", "name", "status", "mentions"],
+      "properties": {
+        "id": {"type": "integer"},
+        "kind": {"enum": ["person", "place", "group", "event", "work", "concept", "scripture", "coordinate", "number"]},
+        "name": {"type": "string"},
+        "status": {"enum": ["proposed", "confirmed"]},
+        "lat": {"type": ["number", "null"], "minimum": -90, "maximum": 90},
+        "lon": {"type": ["number", "null"], "minimum": -180, "maximum": 180},
+        "coord_source": {"type": ["string", "null"], "pattern": "^(explicit|inferred):"},
+        "mentions": {"type": "array", "items": {"type": "integer"}, "minItems": 1}
+      }
+    },
+    "mention": {
+      "type": "object", "required": ["id", "e", "p", "src", "method", "conf", "status"],
+      "properties": {
+        "src": {"enum": ["comment", "ocr", "body", "attachment", "transcription"]},
+        "conf": {"type": "number", "minimum": 0, "maximum": 1},
+        "status": {"enum": ["proposed", "confirmed"]}
+      },
+      "if": {"properties": {"src": {"const": "comment"}}},
+      "then": {"not": {"required": ["quote"]}}
+    },
+    "connection": {
+      "type": "object", "required": ["kind", "class", "src", "dst", "label"],
+      "properties": {"class": {"enum": ["explicit", "verified", "machine", "speculative"]}}
+    }
+  }
+}

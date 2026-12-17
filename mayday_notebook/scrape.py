@@ -176,10 +176,28 @@ def parse_index(html: str) -> list[dict]:
 #   "Juls: 08.27.2003"   "near a terminal: 11.16.01"   "Fletch 09/01/2012"
 DATE_RX = r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})"
 HEADER = re.compile(rf"^\s*(?P<author>[^\n]{{0,60}}?)\s*[:,\-]?\s+(?P<date>{DATE_RX})\s*:?\s*$")
-DATE_ONLY = re.compile(rf"^\s*(?:[:\-]|\(!\))*\s*(?P<date>{DATE_RX})\s*$")
+DATE_ONLY = re.compile(rf"^\s*(?:[:\-]|\(\s*!+\s*\))*\s*(?P<date>{DATE_RX})\s*[:\-\u2013]*\s*$")
+# A malformed date as typed ("10/123/2019"): kept as written, never normalised
+LOOSE_DATE = re.compile(r"^\s*(?:\(\s*!+\s*\))?\s*(?P<date>\d{1,3}[./-]\d{1,3}[./-]\d{2,4})\s*$")
+# Text before a bold run that still lets the bold start a line (lead-ins, a date, broken-tag debris)
+LINE_START_DEBRIS = re.compile(r"\s*(?:from|by|name\s*:)?\s*|\s*\W{0,4}\s*|\s*\w{0,3}>\s*"
+                               r"|\s*IP\s*:\s*(?:\d{1,3}\.){3}\d{1,3}\s*", re.I)
+# The submission form's own output: "Name: Cythère  12/17/2011" (always a new submission)
+NAME_FORM = re.compile(rf"^\s*Name\s*:\s*(?P<author>\S.{{0,40}}?)\s+(?P<date>{DATE_RX})\s*$", re.I)
+IP_LINE = re.compile(r"^\s*IP\s*:\s*(?:\d{1,3}\.){3}\d{1,3}\s*$", re.I)
 PRE_NAME = re.compile(r"^\s*([\w][\w ._@\-]{0,45}):\s*$", re.UNICODE)
 CLUES_MARKER = re.compile(r"clues?\s+people\s+have\s+sent\s+in\s*:?", re.I)
 SUBMIT_MARKER = re.compile(r"submit\s+a\s+clue", re.I)
+# A line that is *only* navigation. Comment text that happens to say "submit a clue" is kept.
+NAV_LINE = re.compile(r"^\W*(?:click\s+here\s+to\s+)?submit\s+a\s+clue(?:\s+for\s+this\s+page)?\W*$"
+                      r"|^\W*(?:what\s+people\s+have\s+submit+ed\s+for\s+this\s+page|clues?\s+people\s+have\s+sent\s+in(?:\s+for\s+this\s+page)?)\W*$", re.I)
+# Header inside a <pre> that holds several submissions ("near a terminal: 06.26.02" then "clue: ...")
+SUBMISSION_START = re.compile(r"^\s*(?:clue|comments?)\s*[:=]", re.I)
+HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+IP_RX = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+WEBMASTER_NAMES = {"webmaster", "the webmaster", "from the webmaster", "bhance", "hance", "bh", "b. hance", "bill hance", "bh."}
+NOT_NAMES = {"ok", "note", "update", "clue", "comments", "comment", "ps", "p.s", "re", "nb", "edit", "added",
+             "correction", "hint", "answer", "question", "yes", "no", "see", "also", "more", "supra", "????"}
 
 
 def norm_date(text: str | None) -> str | None:
@@ -204,13 +222,15 @@ class Comment:
     lines: list[str] = field(default_factory=list)
     signals: set[str] = field(default_factory=set)
     attachments: list[int] = field(default_factory=list)
+    header_raw: str = ""     # the header exactly as written in the source
+    ip_line: str = ""        # "IP: n.n.n.n" printed above some submissions (private data)
 
     @property
     def text(self) -> str:
         return "\n".join(self.lines).strip("\n")
 
 
-def linearize(nodes, media_positions=None) -> list[tuple[str, str]]:
+def linearize(nodes, media_positions=None, hidden_log=None) -> list[tuple[str, str]]:
     """Flatten the comment area into (kind, text) events.
 
     kinds: 'line' (text outside <pre>), 'pre' (text inside <pre>),
@@ -243,6 +263,13 @@ def linearize(nodes, media_positions=None) -> list[tuple[str, str]]:
             return
         if name in ("script", "style"):
             return
+        if HIDDEN_STYLE.search(n.get("style", "") or "") or n.has_attr("hidden"):
+            # Invisible to readers (e.g. anti-spam honeypot links). Logged for the audit, never comment text.
+            if hidden_log is not None:
+                link = n if n.name == "a" else n.find("a", href=True)
+                hidden_log.append({"tag": n.name, "text": n.get_text(" ", strip=True)[:200],
+                                   "href": link.get("href") if link is not None else None})
+            return
         if name == "hr":
             flush(); out.append(("hr", "")); return
         if name == "br":
@@ -261,6 +288,10 @@ def linearize(nodes, media_positions=None) -> list[tuple[str, str]]:
                 for child in n.children:
                     if isinstance(child, HtmlComment):
                         continue
+                    if isinstance(child, Tag) and (HIDDEN_STYLE.search(child.get("style", "") or "") or child.has_attr("hidden")):
+                        flush_pre()
+                        walk(child)          # walk() logs it as hidden and emits nothing
+                        continue
                     if isinstance(child, Tag) and (child.name in ("hr", "pre", "b", "strong", "img", "source") or child.find(["hr", "pre", "img", "source"])):
                         flush_pre()
                         walk(child)
@@ -271,17 +302,37 @@ def linearize(nodes, media_positions=None) -> list[tuple[str, str]]:
                 flush_pre()
             else:
                 first = True
-                for ln in n.get_text().replace("\r", "").split("\n"):
+                lines = n.get_text().replace("\r", "").split("\n")
+                for i, ln in enumerate(lines):
                     if first and ln.strip():
                         match = PRE_NAME.fullmatch(ln)
                         first = False
                         if match:
                             out.append(("pre-author", match[1]))
                             continue
+                    h = HEADER.match(ln)
+                    earlier_text = any(x.strip() for x in lines[:i])
+                    if (h and earlier_text and len(h["author"].strip()) <= 40 and _name_like(h["author"].strip(" :-,"))
+                            and not ln.lstrip().startswith((">", "-", "*"))):
+                        nxt = next((x for x in lines[i + 1:] if x.strip()), "")
+                        if SUBMISSION_START.match(nxt):
+                            out.append(("pre-header", ln))
+                            continue
                     out.append(("pre", ln))
             out.append(("line", ""))
             return
+        if name in ("td", "th"):
+            for c in n.children:
+                walk(c)
+            buf.append("\t")      # keep table cells apart ("Date", "Time" not "DateTime")
+            return
         if name in ("b", "strong") and not n.find(["pre", "img", "source"]):
+            line_so_far = "".join(buf).split("\n")[-1]
+            if (line_so_far.strip() and not DATE_ONLY.match(line_so_far)
+                    and not LINE_START_DEBRIS.fullmatch(line_so_far)):
+                # Bold in the middle of a sentence ("<b>V</b>alley <b>N</b>ational") is emphasis, kept inline
+                buf.append(re.sub(r"\s+", " ", n.get_text()))
+                return
             flush(); out.append(("bold", " ".join(n.get_text(" ").split()))); return
         if name in ("p", "div", "li", "tr", "table", "blockquote", "h1", "h2", "h3", "h4"):
             flush()
@@ -298,6 +349,20 @@ def linearize(nodes, media_positions=None) -> list[tuple[str, str]]:
     return out
 
 
+def _submission_shape(events, i):
+    """True when the bold run at i is followed by an optional date line and then a <pre> body:
+    the site's own submission format (<b>name</b> date<br><pre>text</pre>)."""
+    seen_date = False
+    for kind, txt in events[i + 1:i + 8]:
+        if kind in ("line", "pre-boundary") and not txt.strip():
+            continue
+        if kind == "line" and (DATE_ONLY.match(txt) or LOOSE_DATE.match(txt)) and not seen_date:
+            seen_date = True
+            continue
+        return kind in ("pre", "pre-author", "pre-header")
+    return False
+
+
 def segment(events: list[tuple[str, str]]) -> list[Comment]:
     comments: list[Comment] = []
     cur: Comment | None = None
@@ -305,12 +370,40 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
 
     def start(signal: str) -> Comment:
         nonlocal cur
-        if cur is not None and (cur.text or cur.author):
+        carried, carried_ip, debris = None, None, ""
+        if (cur is not None and not cur.author and not cur.date_raw and cur.text.strip()
+                and len(cur.text.strip()) <= 6 and LINE_START_DEBRIS.fullmatch(cur.text.strip())):
+            debris = cur.text.strip()       # broken-tag leftovers like "hr>" before a header
+        elif cur is not None and cur.date_raw and not cur.author and not cur.text.strip():
+            carried = cur.date_raw          # a lone date line just before this header belongs to it
+        elif cur is not None and not cur.author and cur.text.strip() and IP_LINE.match(cur.text.strip()):
+            carried_ip = cur.text.strip()   # the site printed the submitter's IP above some headers
+        elif cur is not None and (cur.text or cur.author):
             comments.append(cur)
         cur = Comment(signals={signal})
+        if carried:
+            cur.date_raw = carried
+            cur.signals.add("date-before-header")
+        if carried_ip:
+            cur.ip_line = carried_ip
+            cur.signals.add("ip-before-header")
+        if debris:
+            cur.signals.add("debris:" + debris)
         return cur
 
-    for kind, txt in events:
+    def set_author(c, raw, whole=None):
+        c.header_raw = whole if whole is not None else raw
+        debris = next((x[7:] for x in c.signals if x.startswith("debris:")), "")
+        if debris:
+            c.header_raw = debris + " " + c.header_raw
+        a = re.sub(r"^\s*name\s*:\s*", "", raw, flags=re.I).strip(" :-,")
+        m = re.match(r"^from\s+(?!the\s+webmaster)(.{1,40})$", a, re.I)
+        if m and len(m[1].split()) <= 3:
+            a = m[1].strip(" :-,")
+            c.signals.add("from-prefix")
+        c.author = a
+
+    for idx, (kind, txt) in enumerate(events):
         if kind == "attachment":
             # Only associate when the parser has an open comment. An image
             # between hard boundaries is deliberately left unassigned.
@@ -323,6 +416,13 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
             cur = None
             prev_blank = True
             continue
+        if kind == "pre-header":
+            h = HEADER.match(txt)
+            c = start("pre-header")
+            set_author(c, h["author"], txt.strip())
+            c.date_raw = h["date"]
+            prev_blank = False
+            continue
         if kind == "pre-author":
             # Only promote a stand-alone name where context supports a new
             # contribution; prose headings inside an existing comment stay text.
@@ -330,7 +430,7 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
                     and (cur is None or (not cur.author and not cur.text.strip(" :"))
                          or cur.author.lower() == "webmaster"
                          or cur.author.casefold() == txt.casefold())):
-                start("pre-author").author = txt
+                c = start("pre-author"); c.author = txt; c.header_raw = txt + ":"
                 prev_blank = False
                 continue
             kind, txt = "pre", txt + ":"
@@ -343,14 +443,40 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
                 cur.lines.append(txt)
                 prev_blank = False
                 continue
-            # A bold run is a header when it holds a date, or when it is short
-            # and arrives at a boundary (old pages bold only the name).
-            if h or (len(txt) <= 60 and (cur is None or prev_blank or not cur.lines)):
-                c = start("bold")
-                if h:
-                    c.author, c.date_raw = h["author"].strip(" :-,"), h["date"]
+            d = DATE_ONLY.match(txt)
+            if d:   # a bold date with no name
+                if cur is not None and cur.author and not cur.date_raw and not cur.text.strip():
+                    cur.date_raw = d["date"]
                 else:
-                    c.author = txt.strip(" :-,")
+                    start("bold-date").date_raw = d["date"]
+                prev_blank = False
+                continue
+            prev = events[idx - 1] if idx else ("hr", "")
+            # Is this bold run at the start of a line (or preceded only by a date)?
+            lead_in = prev[0] == "line" and re.fullmatch(r"\s*(?:from|by|name\s*:)\s*", prev[1], re.I)
+            at_line_start = bool(lead_in) or not (prev[0] == "line" and prev[1].strip() and not DATE_ONLY.match(prev[1])
+                                                  and not LINE_START_DEBRIS.fullmatch(prev[1]))
+            shaped = at_line_start and len(txt) <= 150 and _submission_shape(events, idx)
+            if (cur is not None and cur.date_raw and not cur.author and not cur.text.strip()
+                    and not shaped and not h):
+                # "10/8/00 - <b>yeah, right</b> - like I have..." : emphasis inside a dated note
+                cur.lines.append(txt)
+                prev_blank = False
+                continue
+            # A bold run is a header when it holds a date, when it introduces a <pre> body
+            # (the submission format), or when it is short and arrives at a boundary.
+            if at_line_start and (h or shaped or (len(txt) <= 60 and (cur is None or prev_blank or not cur.lines))):
+                prefix = ""
+                if lead_in and cur is not None and cur.lines and re.fullmatch(r"\s*(?:from|by|name\s*:)\s*", cur.lines[-1], re.I):
+                    prefix = cur.lines.pop().strip() + " "      # "From <b>repubgirl:</b>" belongs to the header
+                c = start("bold")
+                if shaped:
+                    c.signals.add("submission-shape")
+                if h:
+                    set_author(c, h["author"], prefix + txt)
+                    c.date_raw = h["date"]
+                else:
+                    set_author(c, txt, (prefix + txt) if prefix else None)
                 prev_blank = False
                 continue
             if cur is None:
@@ -358,11 +484,20 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
             cur.lines.append(txt)
             prev_blank = False
             continue
+        if kind in ("line", "pre", "pre-boundary"):
+            nf = NAME_FORM.match(txt)
+            if nf:
+                c = start("name-form")
+                set_author(c, nf["author"], txt.strip())
+                c.date_raw = nf["date"]
+                prev_blank = False
+                continue
         if kind == "line" or (kind == "pre-boundary" and cur is None):
             h = HEADER.match(txt)
             if h and prev_blank and len(h["author"]) <= 60 and not h["author"].lower().startswith(("see", "on ", "in ")):
                 c = start("header-line")
                 c.author, c.date_raw = h["author"].strip(" :-,"), h["date"]
+                c.header_raw = txt.strip()
                 prev_blank = False
                 continue
         if cur is None:
@@ -373,6 +508,15 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
         if not cur.lines and not cur.date_raw and DATE_ONLY.match(txt):
             cur.date_raw = DATE_ONLY.match(txt)["date"]
             continue
+        if not cur.lines and not cur.date_raw and cur.author and LOOSE_DATE.match(txt):
+            cur.date_raw = LOOSE_DATE.match(txt)["date"]      # malformed; flagged later as unparsed
+            continue
+        # "<b>03.22.2006</b> dthomasson (multiple emails)": a bold date followed by the name
+        if (not cur.lines and not cur.author and cur.date_raw and "bold-date" in cur.signals
+                and txt.strip() and len(txt.strip()) <= 40):
+            set_author(cur, txt, txt.strip())
+            cur.signals.add("name-after-date")
+            continue
         if not txt.strip() and (not cur.lines or not cur.lines[-1].strip()):
             prev_blank = True
             continue
@@ -381,6 +525,88 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
     if cur is not None and (cur.text or cur.author):
         comments.append(cur)
     return comments
+
+
+SIGNATURE = re.compile(r"^\s*(?:-{1,2}|~|\u2014)\s*([A-Za-z][\w .'@-]{1,30}?)\s*\.?\s*$")
+REPLY = re.compile(r"^\s*(?:re\s*:|@\s*(\w[\w .-]{0,25})|in\s+reply\s+to|reply\s+to|response\s+to)\s*(.{0,40})", re.I)
+REPLY_REF = re.compile(r"(?:agree|disagree|responding|replying|re)\b[^.\n]{0,40}?\b([A-Z][\w-]{1,20})'s\s+(?:post|remarks?|comment|clue)\s+(?:of|on|from)\s+(" + DATE_RX + ")")
+
+
+def _name_like(a: str) -> bool:
+    if not a or a.lower().strip(" .:?") in NOT_NAMES:
+        return False
+    if not re.search(r"[A-Za-z\u00C0-\u024F\u0400-\u04FF]", a):
+        return False
+    return len(a.split()) <= 4 and not re.search(r"[\"\u201c\u201d?=+]|\d{3,}", a)
+
+
+def classify(c: Comment, text: str) -> dict:
+    """Describe a segmented comment without inventing anything: who/what the header is,
+    whether it is the webmaster, a reply, signed, or worth a second look."""
+    flags, heading, author, kind = [], None, c.author or None, "none"
+    if author:
+        if "submission-shape" in c.signals or _name_like(author):
+            kind = "name" if _name_like(author) else "pseudonym"
+        else:
+            kind, heading, author = "heading", author, None
+    lines = [ln for ln in text.split("\n") if ln.strip()]
+    signature = None
+    if lines:
+        m = SIGNATURE.match(lines[-1])
+        if m and len(lines) > 1:
+            signature = m[1].strip()
+        m2 = re.search(r"(?:^|\s)-{1,2}\s?(bhance|bh|hance)\s*$", text.strip(), re.I)
+        if m2:
+            signature = m2[1]
+    # Early submissions carry the form's own fields: "clue=...", "email=...", "name=Josh"
+    if not author and not heading:
+        nf = re.search(r"^\s*name\s*=\s*(\S[^\n]{0,40}?)\s*$", text, re.I | re.M)
+        if nf:
+            author, kind = nf[1].strip(), "name"
+            flags.append("author_from_name_field")
+    role, basis = "reader", None
+    low = (author or "").lower().strip(" :.")
+    if low in WEBMASTER_NAMES or low.startswith("webmaster"):
+        role, basis = "webmaster", "author"
+    elif heading and heading.lower().startswith(("webmaster", "from the webmaster")):
+        role, basis = "webmaster", "heading"
+    elif re.search(r"-\s*(?:bh|bhance)\s*$", (author or heading or ""), re.I):
+        role, basis = "webmaster", "header-signature"
+    elif signature and signature.lower() in WEBMASTER_NAMES:
+        role, basis = "webmaster", "signature"
+    elif not author and not heading:
+        role = "unknown"
+    reply_to, is_reply = None, False
+    if lines:
+        m = REPLY.match(lines[0])
+        if m:
+            is_reply, reply_to = True, (m[1] or m[2] or "").strip(" :.,") or None
+    m = REPLY_REF.search(text)
+    if m:
+        is_reply, reply_to = True, reply_to or f"{m[1]} {m[2]}"
+    d = norm_date(c.date_raw)
+    if d and not ("1980-01-01" <= d <= date.today().isoformat()):
+        flags.append(f"implausible_date:{c.date_raw}")
+        d = None
+    if c.date_raw and not d and not any(f.startswith("implausible") for f in flags):
+        flags.append(f"unparsed_date:{c.date_raw}")
+    if IP_RX.search(text) or c.ip_line:
+        flags.append("contains_ip_address")
+    if "pre-header" in c.signals:
+        flags.append("split_inside_pre")
+    if "date-before-header" in c.signals or "name-after-date" in c.signals:
+        flags.append("date_written_before_name")
+    if kind == "pseudonym":
+        flags.append("long_or_unusual_name")
+    if not text.strip():
+        flags.append("empty_body")
+    for ln in lines[1:]:
+        h = HEADER.match(ln)
+        if h and len(ln.strip()) < 60 and _name_like(h["author"].strip(" :-,")) and not ln.lstrip().startswith((">", "-", "*")):
+            flags.append(f"possible_merge:{ln.strip()[:60]}")
+            break
+    return {"author": author, "author_kind": kind, "heading": heading, "role": role, "role_basis": basis,
+            "signature": signature, "reply_to": reply_to, "is_reply": is_reply, "date": d, "flags": flags}
 
 
 @dataclass
@@ -395,6 +621,9 @@ class ParsedPage:
     header_like_lines: int  # quality check: how many header lines exist in the area
     image_properties: list[dict] = field(default_factory=list)
     audit: dict = field(default_factory=dict)
+    # Content inside <!-- --> in the source: not visible on the live site (private research only)
+    hidden_comments: list[dict] = field(default_factory=list)
+    source_html_comments: list[dict] = field(default_factory=list)
 
 
 def inspect_media(soup, url, media_positions=None):
@@ -417,8 +646,11 @@ def inspect_media(soup, url, media_positions=None):
         if resolved and urlsplit(resolved).scheme not in ("http", "https"):
             resolved = None
         role = "comment" if comment_area else "publication"
+        tiny = str(node.get("width", "")).strip() in ("0", "1") and str(node.get("height", "")).strip() in ("0", "1")
         if node.has_attr("usemap") or node.has_attr("ismap") or (resolved and "mapclip" in resolved.lower()):
             role = "navigation"
+        elif tiny or (resolved and "sulky" in resolved.lower()):
+            role = "hidden"      # 1x1 image link: anti-spam honeypot (see <!-- see notes about PH -->), not content
         elif node.has_attr("background") and node.name != "img":
             role = "background"
         parent_link = node.find_parent("a", href=True)
@@ -434,8 +666,34 @@ def inspect_media(soup, url, media_positions=None):
     return rows
 
 
+def _html_comments(soup, page_id):
+    """Substantial <!-- --> blocks. Submissions inside them were hidden by the webmaster."""
+    notes, hidden = [], []
+    for k, node in enumerate(soup.find_all(string=lambda x: isinstance(x, HtmlComment)), 1):
+        body = str(node)
+        if len(body.strip()) <= 40:
+            continue
+        inner = BeautifulSoup(body, "html.parser")
+        note = inner.find(string=True)
+        notes.append({"n": k, "chars": len(body), "has_markup": "<" in body,
+                      "lead_text": " ".join(str(note or "").split())[:160]})
+        if re.search(r"<pre|<b>|<hr", body, re.I):
+            for c in segment(linearize(inner.children)):
+                text = c.text
+                if not (text.strip() or c.author):
+                    continue
+                info = classify(c, text)
+                hidden.append({"page_id": page_id, "html_comment": k, "author": info["author"],
+                               "header_raw": c.header_raw or None, "date_raw": c.date_raw or None,
+                               "date": info["date"], "text": text, "heading": info["heading"],
+                               "role": info["role"], "visibility": "hidden_in_source_html_comment",
+                               "context_note": notes[-1]["lead_text"]})
+    return notes, hidden
+
+
 def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
     soup = BeautifulSoup(html, "html.parser")
+    html_notes, hidden_comments = _html_comments(soup, page_id)
     for tag in soup(["script", "style"]):
         tag.decompose()
     images, documents, links = [], [], []
@@ -452,7 +710,8 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
 
     media_positions = {}
     meta = inspect_media(soup, url, media_positions)
-    events = linearize((soup.body or soup).children, media_positions)
+    hidden_log: list[dict] = []
+    events = linearize((soup.body or soup).children, media_positions, hidden_log)
     marker = next((i for i, (_, t) in enumerate(events) if CLUES_MARKER.search(t)), None)
     submit = next((i for i, (_, t) in enumerate(events) if SUBMIT_MARKER.search(t)), None)
     cut = marker if marker is not None else submit
@@ -479,7 +738,10 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
             area.insert(0, (events[cut][0], rest))
     else:
         before, area = events, []
-    area = [(k,t) for k,t in area if not SUBMIT_MARKER.search(t) and not CLUES_MARKER.search(t)]
+    # Remove navigation lines only. A comment that *mentions* submitting a clue keeps its text.
+    area = [(k, t) for k, t in area
+            if not (k in ("line", "bold") and NAV_LINE.match(t))
+            and not (k in ("line", "bold") and CLUES_MARKER.match(t.strip()) and len(t.strip()) < 45)]
     while area and (area[0][0] == "hr" or (area[0][0] == "line" and not area[0][1].strip(" :. !"))):
         area.pop(0)
     # Image roles follow the recovered discussion region, not just the link.
@@ -499,20 +761,38 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
     for i, c in enumerate(raw, 1):
         text = c.text
         reply = re.search(r"^\s*re(?:ply)?\s*(?:to)?\s*[:\-]?\s*(.{1,60})$", text.split("\n", 1)[0], re.I)
+        info = classify(c, text)
         comments.append({
             "page_id": page_id,
             "n": i,
-            "author": c.author or None,
+            "author": info["author"],
+            "header_raw": c.header_raw or None,
+            "ip_line": c.ip_line or None,
             "date_raw": c.date_raw or None,
-            "date": norm_date(c.date_raw),
+            "date": info["date"],
             "text": text,
             "words": len(text.split()),
-            "is_reply": bool(reply and "reply" in text.split("\n", 1)[0].lower()),
+            "is_reply": info["is_reply"] or bool(reply and "reply" in text.split("\n", 1)[0].lower()),
             "split_by": ",".join(sorted(c.signals)),
             "attachment_positions": c.attachments,
+            "role": info["role"],
+            "role_basis": info["role_basis"],
+            "author_kind": info["author_kind"],
+            "heading": info["heading"],
+            "signature": info["signature"],
+            "reply_to": info["reply_to"],
+            "flags": info["flags"],
         })
         for position in c.attachments:
             meta[position-1]["comment_number"] = i
+    seen_text = {}
+    for c in comments:
+        key = re.sub(r"\s+", " ", c["text"].strip().lower())
+        if len(key) > 30:
+            if key in seen_text:
+                c["flags"].append(f"duplicate_of:{seen_text[key]}")
+            else:
+                seen_text[key] = c["n"]
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
     audit = {"comment_marker": cut is not None,
              "discussion_before_marker": start is not None,
@@ -521,8 +801,14 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
              "unattributed": sum(not c["author"] for c in comments),
              "undated": sum(not c["date"] for c in comments),
              "header_candidates": header_like,
-             "unassigned_comment_images": sum(m["role"] == "comment" and m["comment_number"] is None for m in meta)}
-    return ParsedPage(page_id, title, body_text, images, documents, links, comments, header_like, meta, audit)
+             "unassigned_comment_images": sum(m["role"] == "comment" and m["comment_number"] is None for m in meta),
+             "hidden_elements": hidden_log,
+             "webmaster_entries": sum(c["role"] == "webmaster" for c in comments),
+             "headings": sum(c["author_kind"] == "heading" for c in comments),
+             "flagged": sum(bool(c["flags"]) for c in comments)}
+    audit["hidden_submissions"] = len(hidden_comments)
+    return ParsedPage(page_id, title, body_text, images, documents, links, comments, header_like, meta, audit,
+                      hidden_comments, html_notes)
 
 
 # ---------------------------------------------------------------- cross references

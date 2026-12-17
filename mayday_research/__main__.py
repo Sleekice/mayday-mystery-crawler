@@ -10,21 +10,26 @@ Steps (run in this order the first time, or just use "all"):
   link          match them to Wikidata                            (network)
   enrich        life facts, places, works, inventions, books      (network)
   echoes        publication dates that match historical dates
-  build         write data/explorer/index.html
+  cross         connections between publications (explicit, machine, speculative)
+  build         write data/explorer/index.html (private local explorer)
+  export        write research/research-public.json for the public website
+  verify        check attachment ownership against the raw HTML
 
   all           everything above
-  offline       everything that needs no network (re-parse, entities, echoes, build)
+  offline       everything that needs no network (re-parse, entities, echoes, cross, build, export)
+  local-media   register scans already cached in media/ (no download), then OCR them
   apply-review FILE   import decisions exported from the explorer's Review tab
 
 Run python mayday_notebook/scrape.py first so data/raw/ has the pages.
 """
 import sys
 
-from . import attachments, scans, entities, wikidata, explorer
+from . import attachments, scans, entities, wikidata, explorer, cross, export_public, verify_attachments
 from .store import connect, Http, load_pages, RAW
 
-ORDER = ["attachments", "wayback", "scans", "ocr", "languages", "entities", "link", "enrich", "echoes", "build"]
-OFFLINE = ["attachments", "languages", "entities", "echoes", "build"]
+ORDER = ["attachments", "wayback", "scans", "ocr", "languages", "entities", "link", "enrich", "echoes", "cross",
+         "verify", "build", "export"]
+OFFLINE = ["attachments", "languages", "entities", "echoes", "cross", "verify", "build", "export"]
 
 
 def main(argv):
@@ -35,8 +40,10 @@ def main(argv):
     if argv[0] == "apply-review":
         entities.apply_review(argv[1], db)
         return 0
+    if argv == ["local-media"]:
+        argv = ["local-media", "ocr"]
     steps = ORDER if argv == ["all"] else OFFLINE if argv == ["offline"] else argv
-    bad = [s for s in steps if s not in ORDER]
+    bad = [s for s in steps if s not in ORDER + ["local-media"]]
     if bad:
         print("unknown step(s):", ", ".join(bad)); print(__doc__); return 2
     if not (RAW / "index.html").exists():
@@ -45,9 +52,12 @@ def main(argv):
     pages = load_pages()
     print(f"{len(pages)} cached publications")
     for s in steps:
-        if s == "attachments": attachments.run(db, pages)
+        if s == "local-media": scans.register_local_media(db)
+        elif s == "attachments": attachments.run(db, pages)
         elif s == "wayback": attachments.wayback(db, http)
-        elif s == "scans": scans.download(db, http, pages)
+        elif s == "scans":
+            scans.register_local_media(db)
+            scans.download(db, http, pages)
         elif s == "ocr":
             try:
                 scans.ocr(db)
@@ -58,7 +68,10 @@ def main(argv):
         elif s == "link": wikidata.link(db, http)
         elif s == "enrich": wikidata.enrich(db, http)
         elif s == "echoes": wikidata.echoes(db)
+        elif s == "cross": cross.run(db, pages)
+        elif s == "verify": verify_attachments.run(db, pages)
         elif s == "build": explorer.build(db, pages)
+        elif s == "export": export_public.build(db, pages)
     return 0
 
 

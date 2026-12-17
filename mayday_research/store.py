@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS attachments (
     page_id TEXT, comment_n INTEGER, k INTEGER, kind TEXT, url TEXT, anchor_text TEXT,
     source TEXT,            -- anchor | img | bare_url | mention
     host TEXT, wayback_url TEXT, wayback_checked INTEGER DEFAULT 0, live_status INTEGER,
-    note TEXT, PRIMARY KEY (page_id, comment_n, k));
+    note TEXT, meta TEXT, PRIMARY KEY (page_id, comment_n, k));
 
 -- Publication scans and what OCR read from them
 CREATE TABLE IF NOT EXISTS scans (
@@ -77,7 +77,20 @@ def connect(path=None) -> sqlite3.Connection:
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     db.executescript(SCHEMA)
+    _migrate(db)
     return db
+
+
+def _migrate(db):
+    """Add columns introduced after a database was first created (safe to run repeatedly)."""
+    have = {r[1] for r in db.execute("PRAGMA table_info(attachments)")}
+    if "meta" not in have:
+        db.execute("ALTER TABLE attachments ADD COLUMN meta TEXT")
+    have = {r[1] for r in db.execute("PRAGMA table_info(entities)")}
+    for col, typ in (("alternatives", "TEXT"), ("category", "TEXT"), ("coord_source", "TEXT")):
+        if col not in have:
+            db.execute(f"ALTER TABLE entities ADD COLUMN {col} {typ}")
+    db.commit()
 
 
 class Http:

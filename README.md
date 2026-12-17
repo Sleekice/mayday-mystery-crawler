@@ -103,3 +103,26 @@ This loads the entire dataset in the current browser session, with no upload
 and no permanent storage of the imported dataset. The raw HTML, comment
 bodies, SQLite, and private JSON remain ignored by Git. To independently
 review every page's status and flags, open `data/comment-review.csv`.
+
+## v0.7 — research engine and frontend integration
+
+The public site now has five research sections next to the archive: **Geographic research** (satellite map;
+coordinates written in the sources are distinguished from places inferred from names, and ambiguous
+coordinates show both readings), **People, places and ideas** (profiles with other possible
+identifications), **Cross-publication connections** (every connection labelled explicit, verified,
+machine-detected or speculative; date coincidences carry how often chance alone produces them), an **OCR
+explorer** (machine OCR, always marked unverified) and a **Research review dashboard**. Inside the reader,
+every comment shows its own links and files, the names and places it mentions, and parser review flags.
+
+The comment parser was audited against all 128 cached pages: every visible source word is now captured
+(5 of 331,106 not, all explained), several boundary defects were fixed, 116 authors were recovered from the
+old submission form's `name=` field, an anti-spam honeypot that had been treated as comment content was
+identified, and submissions the webmaster hid inside HTML comments are kept privately. Details:
+`docs/release-0.7/COMMENT-AUDIT.md`; release notes, schema, tests and acceptance criteria:
+`docs/release-0.7/RELEASE.md`.
+
+```sh
+python mayday_notebook/audit_archive.py && python mayday_notebook/update_public_inventory.py
+python -m mayday_research all        # or, without network: local-media, then offline
+```
+

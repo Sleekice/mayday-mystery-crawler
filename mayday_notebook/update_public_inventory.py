@@ -4,6 +4,7 @@ Full third-party source comment bodies stay in data/private-publications.json.
 This is an explicit local publishing preparation step; no network/commit.
 """
 import json
+import re
 from pathlib import Path
 from audit_archive import audit
 from scrape import ROOT, DATA
@@ -28,6 +29,51 @@ SCREENSHOT_NOTES = {
 }
 
 
+# Flags that are safe to publish. Values that could identify someone (IP lines) are reduced to a flag name.
+PUBLIC_FLAGS = ("duplicate_of", "possible_merge", "implausible_date", "unparsed_date", "split_inside_pre",
+                "date_written_before_name", "long_or_unusual_name", "empty_body", "contains_ip_address")
+
+
+# Public labels preserve the first/last character and top-level domain only.
+# The original address remains in the private raw HTML and parsed dataset.
+EMAIL_LABEL = re.compile(r"([\w.+-]+)@([\w-]+(?:\.[\w-]+)*)(\.[a-z]{2,})", re.I)
+
+def mask_email_label(value):
+    if not isinstance(value, str):
+        return value
+    def mask(match):
+        local = match.group(1)
+        return local[0] + "****" + (local[-1] if len(local) > 1 else "") + "@****" + match.group(3)
+    return EMAIL_LABEL.sub(mask, value)
+
+def public_image_properties(m):
+    allowed = ("src", "srcset", "alt", "title", "width", "height", "border", "align",
+               "background", "usemap", "ismap", "loading", "sizes", "class", "id")
+    attrs = {k:v for k,v in m["attrs"].items() if k in allowed}
+    result = {**m, "attrs": attrs}
+    if m.get("role") == "hidden":
+        result.update(url=None, linked_url=None,
+                      attrs={k:v for k,v in attrs.items() if k in ("width", "height", "border")})
+    return result
+
+def public_comment_fields(c):
+    flags = []
+    for f in c.get("flags", []):
+        name = f.split(":", 1)[0]
+        if name in PUBLIC_FLAGS:
+            flags.append(name if name in ("possible_merge", "contains_ip_address") else f)
+    return {"role": c.get("role"), "authorKind": c.get("author_kind"), "heading": mask_email_label(c.get("heading")),
+            "isoDate": c.get("date"), "isReply": bool(c.get("is_reply")), "replyTo": mask_email_label(c.get("reply_to")),
+            "words": c.get("words"), "reviewFlags": flags}
+
+
+def public_audit(a):
+    """The parser audit without the honeypot URLs (never published, so no crawler follows them)."""
+    out = {k: v for k, v in a.items() if k != "hidden_elements"}
+    out["hidden_elements"] = len(a.get("hidden_elements") or [])
+    return out
+
+
 def main():
     private, inv = audit()
     index_path = ROOT / "publications.json"
@@ -46,14 +92,13 @@ def main():
             continue
         safe = []
         for m in p["image_properties"]:
-            attrs = {k:v for k,v in m["attrs"].items() if k in ("src", "srcset", "alt", "title", "width", "height", "border", "align", "background", "usemap", "ismap", "loading", "sizes", "class", "id")}
-            safe.append({**m, "attrs": attrs})
+            safe.append(public_image_properties(m))
         record["imageProperties"] = safe
         record["sourceStatus"] = "retrieved"
         record["sourceCommentBlocks"] = len(p["comments"])
         record["sourceImages"] = list(dict.fromkeys(m["url"] for m in safe if m["role"] in ("publication", "comment") and m["url"]))
         record["sourceDocuments"] = p["documents"]
-        record["sourceAudit"] = p["audit"]
+        record["sourceAudit"] = public_audit(p["audit"])
         record["evidence"] = "Publication HTML retrieved from the original source. Image metadata and comment sections were parsed from legacy HTML; boundaries are provisional."
         if not record.get("fullTranscript"):
             if record.get("summary", "").startswith(("Listed in", "Original page retrieved")):
@@ -71,10 +116,13 @@ def main():
                         text, kind = old["text"], old["kind"]
                         used.add(i)
                         break
-                record["comments"].append({"number":c["n"], "author":c["author"] or "Unattributed", "date":c["date_raw"],"text":text,"kind":kind,"attachmentPositions":c.get("attachment_positions",[])})
+                record["comments"].append({"number":c["n"], "author":mask_email_label(c["author"]) or "Unattributed", "date":c["date_raw"],"text":text,"kind":kind,"attachmentPositions":c.get("attachment_positions",[]),
+                                           **public_comment_fields(c)})
         if record.get("fullTranscript") and len(record.get("comments",[])) == len(p["comments"]):
             for comment, source_comment in zip(record["comments"], p["comments"]):
                 comment["attachmentPositions"] = source_comment.get("attachment_positions", [])
+                comment.update(public_comment_fields(source_comment))
+                comment["author"] = mask_email_label(comment.get("author"))
         cache = {x.get("sourceUrl"):x for x in record.get("images",[])}
         lookup = {m["url"]:m["role"] for m in safe}
         for item in media:
