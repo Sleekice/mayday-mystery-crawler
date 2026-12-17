@@ -136,8 +136,11 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch_archive_index():
-    """Fetch only the original public index; do not execute page scripts."""
+def fetch_archive_index(page_url=INDEX):
+    """Fetch a verified original archive URL; do not execute page scripts."""
+    parts = urlsplit(page_url)
+    if parts.scheme != 'http' or parts.netloc != 'maydaymystery.org' or not parts.path.startswith('/mayday/texts/') or parts.query or parts.fragment:
+        raise ValueError('Unexpected archive URL')
     opener = build_opener(NoRedirect())
     agent = "ProjectLeitmotivResearchCrawler/0.3"
     robots_url = "http://maydaymystery.org/robots.txt"
@@ -159,10 +162,10 @@ def fetch_archive_index():
             rp.parse([])
         else:
             raise
-    if not rp.can_fetch(agent, INDEX):
+    if not rp.can_fetch(agent, page_url):
         raise RuntimeError("robots.txt disallows the index")
     time.sleep(max(3, rp.crawl_delay(agent) or 0, rp.crawl_delay("*") or 0))
-    with opener.open(Request(INDEX, headers={"User-Agent": agent}), timeout=25) as response:
+    with opener.open(Request(page_url, headers={"User-Agent": agent}), timeout=25) as response:
         if response.headers.get_content_type() != "text/html":
             raise RuntimeError("Expected HTML index")
         raw = response.read(2_000_001)
@@ -178,6 +181,7 @@ def main():
     ap.add_argument("--output", type=Path, default=Path("publications.json"))
     ap.add_argument("--page", action="append", default=[], metavar="ID=HTML",
                     help="Optional verified publication HTML for media/comment metadata")
+    ap.add_argument("--fetch-page", action="append", default=[], metavar="ID", help="Fetch an indexed original publication and save private parsed comments (maximum 10 per run)")
     ap.add_argument("--private-dir", type=Path, default=Path("data/comments"))
     args = ap.parse_args()
     if bool(args.html) == args.fetch_index:
@@ -185,11 +189,17 @@ def main():
     html = fetch_archive_index() if args.fetch_index else args.html.read_text(encoding="utf-8", errors="replace")
     records = parse_index(html)
     by_id = {row["id"]: row for row in records}
-    for item in args.page:
-        key, path = item.split("=", 1)
+    if len(args.fetch_page) > 10:
+        ap.error("Fetch at most ten individual publications per run.")
+    inputs = [(item.split("=", 1)[0], Path(item.split("=", 1)[1]).read_text(encoding="utf-8", errors="replace")) for item in args.page]
+    for key in args.fetch_page:
+        if key not in by_id:
+            ap.error(f"Unknown publication: {key}")
+        inputs.append((key, fetch_archive_index(by_id[key]["source"])))
+    for key, page_html in inputs:
         row = by_id[key]
         page = PageParser(row["source"])
-        page.feed(Path(path).read_text(encoding="utf-8", errors="replace"))
+        page.feed(page_html)
         if not (page.images or page.documents):
             raise ValueError(f"No source media found: {key}")
         row["sourceStatus"] = "retrieved"
@@ -205,7 +215,7 @@ def main():
     result = {"source": INDEX, "retrievedAt": datetime.now(timezone.utc).isoformat(),
               "publications": list(reversed(records))}
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
-    print(f"Indexed {len(records)} original publication URLs; validated {len(args.page)} individual pages")
+    print(f"Indexed {len(records)} original publication URLs; validated {len(inputs)} individual pages")
 
 
 if __name__ == "__main__":
