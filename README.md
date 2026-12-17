@@ -40,3 +40,7 @@ Click a thumbnail to open its image within the site. Use previous/next or the ke
 
 ### November 22, 1983 comment review
 All 54 nonempty original comment sections were detected by parsing source horizontal-rule boundaries and aligned to the user-supplied transcript (99.89% word alignment). The publication view displays searchable, expandable comment cards in source order; the archive preview highlights the first comment. Original text is kept as text, not injected as HTML. Other retrieved publications still use limited public comment excerpts; full text can be privately imported.
+
+## Local research notebook (experimental)
+
+The new [Mayday notebook](mayday_notebook/README.md) is a separate, local-first crawler and Jupyter workspace contributed by Sleekice with Claude's assistance and integrated by ChatGPT. It discovers the entire source index, caches raw HTML, extracts comments into SQLite/FTS, and supports cross-reference analysis and private notes. The public website manifest is unchanged. A real-source pilot on December 17, 2026 indexed 128 entries, processed four pages (135 parsed comment sections), and recovered all 54 sections on November 22, 1983. Counts and metadata remain subject to further source review. Clear notebook outputs before committing; raw research data is ignored by Git.
