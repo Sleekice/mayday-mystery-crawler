@@ -81,6 +81,20 @@ class ParseTests(unittest.TestCase):
         self.assertIn("12.25.99", p.comments[1]["text"])
         self.assertEqual(p.comments[2]["date"], "2003-04-11")
 
+    def test_undated_comment_and_source_media_roles(self):
+        html = """<body><img src="scan.jpg" width="500" alt="scan">
+        <a href="javascript:open_window('submitclue.php?page=x')">Click here to submit a clue for this page</a>
+        <b>Clues people have sent in</b>:<pre>Carlos:
+        First observation.</pre><b>Webmaster:</b> Reply.
+        <pre>Carlos:
+        Second observation.</pre><b>Webmaster:</b> Response.
+        <b>OK</b> More response. <img src="analysis.gif">
+        <img src="mapclip.gif" ismap usemap="#links"></body>"""
+        p = parse_page("81-aug24", URL, html)
+        self.assertEqual([c["author"] for c in p.comments], ["Carlos", "Webmaster", "Carlos", "Webmaster"])
+        self.assertEqual([x["role"] for x in p.image_properties], ["publication", "comment", "navigation"])
+        self.assertEqual(p.image_properties[0]["attrs"]["width"], "500")
+
     def test_helpers(self):
         self.assertEqual(norm_date("6/16/00"), "2000-06-16")
         self.assertEqual(norm_date("08.27.97"), "1997-08-27")

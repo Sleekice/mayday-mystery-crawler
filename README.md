@@ -44,3 +44,31 @@ All 54 nonempty original comment sections were detected by parsing source horizo
 ## Local research notebook (experimental)
 
 The new [Mayday notebook](mayday_notebook/README.md) is a separate, local-first crawler and Jupyter workspace contributed by Sleekice with Claude's assistance and integrated by ChatGPT. It discovers the entire source index, caches raw HTML, extracts comments into SQLite/FTS, and supports cross-reference analysis and private notes. The public website manifest is unchanged. A real-source pilot on December 17, 2026 indexed 128 entries, processed four pages (135 parsed comment sections), and recovered all 54 sections on November 22, 1983. Counts and metadata remain subject to further source review. Clear notebook outputs before committing; raw research data is ignored by Git.
+
+## v0.5 — publication reading desk
+Open a publication by its title, date, image preview, or View publication button.
+The left column shows the original scan(s), page navigation and source
+properties; the right column contains the discussion. Small screens stack the
+two panels. The original link remains underneath the scan.
+
+The audit captures each image tag's attributes, source URL, linked image URL,
+and role (publication, comment, navigation, or background). Cached images have
+measured dimensions and source checksums when available. The source has legacy
+hand-written HTML, not a confirmed WordPress comment API; the clue submission
+endpoint is recorded but is never invoked.
+
+Local research workflow (full comment text stays in the ignored data directory):
+```sh
+pip install -r mayday_notebook/requirements.txt
+python mayday_notebook/scrape.py
+python mayday_notebook/audit_archive.py
+python -m http.server 8000 --bind 127.0.0.1
+```
+Open http://127.0.0.1:8000/ and select any cached publication. The local viewer
+loads the full private comment dataset automatically. On public GitHub Pages,
+the source index includes detected comment metadata, supplied screenshot
+transcriptions, and reviewed excerpts; it is not a wholesale copy of the
+original site's comment bodies. Only selected scans are cached in the public
+gallery; other source references are listed under the publication. Use
+`python mayday_notebook/update_public_inventory.py` to prepare a reviewed
+public metadata refresh after further crawling.

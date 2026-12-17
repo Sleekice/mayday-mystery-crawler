@@ -232,5 +232,197 @@
       400,
       695
     ]
+  },
+  {
+    "id": "81-aug24",
+    "n": 1,
+    "url": "http://maydaymystery.org/mayday/offsite/81-aug24.jpg",
+    "path": "media/81-aug24/page-01.webp",
+    "bytes": 38912,
+    "width": 500,
+    "height": 276,
+    "original": [
+      500,
+      276
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 35134,
+    "sha256": "b925be9104ee95bdcd1e8e66eb41dc07ef9c8dd065dad0fe0fbb53868f9b267a"
+  },
+  {
+    "id": "81-aug24",
+    "n": 2,
+    "url": "http://maydaymystery.org/mayday/offsite/ugaritic_alphabet.gif",
+    "path": "media/81-aug24/page-02.webp",
+    "bytes": 14536,
+    "width": 506,
+    "height": 464,
+    "original": [
+      506,
+      464
+    ],
+    "sourceFormat": "GIF",
+    "sourceBytes": 8915,
+    "sha256": "629894b54a8a42806c6bc1c3f994d5faa5235cd719b1d369490f1c17bf783309"
+  },
+  {
+    "id": "81-aug24",
+    "n": 3,
+    "url": "http://maydaymystery.org/mayday/offsite/amazing_find_aug24_81.jpg",
+    "path": "media/81-aug24/page-03.webp",
+    "bytes": 87774,
+    "width": 700,
+    "height": 316,
+    "original": [
+      700,
+      316
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 139559,
+    "sha256": "d90a357b7fc44e7f405969fb3e7f53e04fbc2bf71b22bc0b620a714227938ae2"
+  },
+  {
+    "id": "22-jun25",
+    "n": 1,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/001.JPG",
+    "path": "media/22-jun25/page-01.webp",
+    "bytes": 78446,
+    "width": 1328,
+    "height": 620,
+    "original": [
+      1328,
+      620
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 96315,
+    "sha256": "19bf2be665701ff826d286d9c297629b2983964048cfb91c9db527da253480bd"
+  },
+  {
+    "id": "22-jun25",
+    "n": 2,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/002.JPG",
+    "path": "media/22-jun25/page-02.webp",
+    "bytes": 26696,
+    "width": 633,
+    "height": 420,
+    "original": [
+      633,
+      420
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 39599,
+    "sha256": "5eb66eeca874733061fb9565b7c755483e073e4a80b9f4cb83360d3e475eb7bc"
+  },
+  {
+    "id": "22-jun25",
+    "n": 3,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/003.JPG",
+    "path": "media/22-jun25/page-03.webp",
+    "bytes": 142248,
+    "width": 770,
+    "height": 757,
+    "original": [
+      770,
+      757
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 136147,
+    "sha256": "c138c262f375c538799af70c06883f2b3b2673603515a28bb732bf7746238d15"
+  },
+  {
+    "id": "22-jun25",
+    "n": 4,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/004.JPG",
+    "path": "media/22-jun25/page-04.webp",
+    "bytes": 43640,
+    "width": 701,
+    "height": 598,
+    "original": [
+      701,
+      598
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 54851,
+    "sha256": "dbf996add97c9cf6fa47b6ef6506774b696cb565ed67715e1b4c4488bee29f87"
+  },
+  {
+    "id": "22-jun25",
+    "n": 5,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/005.JPG",
+    "path": "media/22-jun25/page-05.webp",
+    "bytes": 81380,
+    "width": 703,
+    "height": 638,
+    "original": [
+      703,
+      638
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 84741,
+    "sha256": "30fb387199aa4acb594ec6b69c019c0533cb6f63ba1c802156626c21884e841b"
+  },
+  {
+    "id": "22-jun25",
+    "n": 6,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/006.JPG",
+    "path": "media/22-jun25/page-06.webp",
+    "bytes": 95012,
+    "width": 690,
+    "height": 604,
+    "original": [
+      690,
+      604
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 92194,
+    "sha256": "af8debd99068c4c60fe35cc70f3e2a17b8f25f00779f1c61a0f531f907f68935"
+  },
+  {
+    "id": "22-jun25",
+    "n": 7,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/007.JPG",
+    "path": "media/22-jun25/page-07.webp",
+    "bytes": 39306,
+    "width": 732,
+    "height": 744,
+    "original": [
+      732,
+      744
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 57316,
+    "sha256": "554169b6d192ae596182cb134f44ca5b3d17aadd4e76891e2e85086b3b6f6c7d"
+  },
+  {
+    "id": "22-jun25",
+    "n": 8,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/008.JPG",
+    "path": "media/22-jun25/page-08.webp",
+    "bytes": 32072,
+    "width": 701,
+    "height": 661,
+    "original": [
+      701,
+      661
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 49447,
+    "sha256": "295364768033a431f4083de58f4c5468ebde31c35e5ec262ab961beea1070190"
+  },
+  {
+    "id": "22-jun25",
+    "n": 9,
+    "url": "http://maydaymystery.org/mayday/offsite/letter06252022/009.JPG",
+    "path": "media/22-jun25/page-09.webp",
+    "bytes": 107384,
+    "width": 553,
+    "height": 723,
+    "original": [
+      553,
+      723
+    ],
+    "sourceFormat": "JPEG",
+    "sourceBytes": 110315,
+    "sha256": "6e829eb58208bec322110de81d7767ce325bf8573ab4e5a673e7a631f105827b"
   }
 ]

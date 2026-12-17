@@ -176,7 +176,8 @@ def parse_index(html: str) -> list[dict]:
 #   "Juls: 08.27.2003"   "near a terminal: 11.16.01"   "Fletch 09/01/2012"
 DATE_RX = r"(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})"
 HEADER = re.compile(rf"^\s*(?P<author>[^\n]{{0,60}}?)\s*[:,\-]?\s+(?P<date>{DATE_RX})\s*:?\s*$")
-DATE_ONLY = re.compile(rf"^\s*[:\-]?\s*(?P<date>{DATE_RX})\s*$")
+DATE_ONLY = re.compile(rf"^\s*(?:[:\-]|\(!\))*\s*(?P<date>{DATE_RX})\s*$")
+PRE_NAME = re.compile(r"^\s*([\w][\w ._@\-]{0,45}):\s*$", re.UNICODE)
 CLUES_MARKER = re.compile(r"clues?\s+people\s+have\s+sent\s+in\s*:?", re.I)
 SUBMIT_MARKER = re.compile(r"submit\s+a\s+clue", re.I)
 
@@ -263,7 +264,14 @@ def linearize(nodes) -> list[tuple[str, str]]:
                         chunk.append(str(child))
                 flush_pre()
             else:
+                first = True
                 for ln in n.get_text().replace("\r", "").split("\n"):
+                    if first and ln.strip():
+                        match = PRE_NAME.fullmatch(ln)
+                        first = False
+                        if match:
+                            out.append(("pre-author", match[1]))
+                            continue
                     out.append(("pre", ln))
             out.append(("line", ""))
             return
@@ -303,10 +311,26 @@ def segment(events: list[tuple[str, str]]) -> list[Comment]:
             cur = None
             prev_blank = True
             continue
+        if kind == "pre-author":
+            # Only promote a stand-alone name where context supports a new
+            # contribution; prose headings inside an existing comment stay text.
+            if (len(txt.split()) <= 2 and not any(ch.isdigit() for ch in txt)
+                    and (cur is None or (not cur.author and not cur.text.strip(" :"))
+                         or cur.author.lower() == "webmaster"
+                         or cur.author.casefold() == txt.casefold())):
+                start("pre-author").author = txt
+                prev_blank = False
+                continue
+            kind, txt = "pre", txt + ":"
         if kind == "bold":
             if not txt:
                 continue
             h = HEADER.match(txt)
+            # Short emphasis in an existing webmaster reply is not a new person.
+            if cur is not None and cur.author.lower() == "webmaster" and txt.strip() == "OK":
+                cur.lines.append(txt)
+                prev_blank = False
+                continue
             # A bold run is a header when it holds a date, or when it is short
             # and arrives at a boundary (old pages bold only the name).
             if h or (len(txt) <= 60 and (cur is None or prev_blank or not cur.lines)):
@@ -357,6 +381,41 @@ class ParsedPage:
     links: list[str]
     comments: list[dict]
     header_like_lines: int  # quality check: how many header lines exist in the area
+    image_properties: list[dict] = field(default_factory=list)
+    audit: dict = field(default_factory=dict)
+
+
+def inspect_media(soup, url):
+    """Record source tag attributes and distinguish puzzle scans, comments and navigation."""
+    rows = []
+    comment_area = False
+    for node in (soup.body or soup).descendants:
+        if isinstance(node, NavigableString) and not isinstance(node, HtmlComment):
+            if CLUES_MARKER.search(str(node)) or SUBMIT_MARKER.search(str(node)):
+                comment_area = True
+            continue
+        if not isinstance(node, Tag):
+            continue
+        if node.name == "a" and "submitclue.php" in str(node.get("href", "")).lower():
+            comment_area = True
+        if node.name not in ("img", "source") and not node.has_attr("background"):
+            continue
+        src = node.get("src") or node.get("background") or ""
+        resolved = urljoin(url, src) if src else None
+        if resolved and urlsplit(resolved).scheme not in ("http", "https"):
+            resolved = None
+        role = "comment" if comment_area else "publication"
+        if node.has_attr("usemap") or node.has_attr("ismap") or (resolved and "mapclip" in resolved.lower()):
+            role = "navigation"
+        elif node.has_attr("background") and node.name != "img":
+            role = "background"
+        parent_link = node.find_parent("a", href=True)
+        link = urljoin(url, parent_link["href"]) if parent_link else None
+        if link and urlsplit(link).scheme not in ("http", "https"):
+            link = None
+        rows.append({"position": len(rows)+1, "tag": node.name, "url": resolved,
+                     "role": role, "attrs": dict(node.attrs), "linked_url": link})
+    return rows
 
 
 def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
@@ -383,6 +442,8 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
         before, area = events, []
     else:
         before, area = events[:cut], events[cut + 1:]
+        while area and area[0][0] == "line" and not area[0][1].strip(" :.!"):
+            area.pop(0)
         # Text that shares the marker's line ("...sent in: ashton: 01.10.01")
         rest = (CLUES_MARKER.split(events[cut][1], 1) + [""])[1].lstrip(" :")
         if rest.strip():
@@ -409,7 +470,14 @@ def parse_page(page_id: str, url: str, html: str) -> ParsedPage:
             "split_by": ",".join(sorted(c.signals)),
         })
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
-    return ParsedPage(page_id, title, body_text, images, documents, links, comments, header_like)
+    meta = inspect_media(soup, url)
+    audit = {"comment_marker": cut is not None,
+             "pre_tags": len(soup.find_all("pre")),
+             "horizontal_rules": len(soup.find_all("hr")),
+             "unattributed": sum(not c["author"] for c in comments),
+             "undated": sum(not c["date"] for c in comments),
+             "header_candidates": header_like}
+    return ParsedPage(page_id, title, body_text, images, documents, links, comments, header_like, meta, audit)
 
 
 # ---------------------------------------------------------------- cross references
