@@ -1,7 +1,7 @@
 # LEITMOTIV — May Day Mystery Research Archive
 Developed by **Sleekice × ChatGPT**.
 
-An independent, evidence-first research project. Version 0.2 is a static website featuring a small, explicitly provisional publication index, theme filters, search, private browser-local research notes, and a ten-a-day review tracker. It is not affiliated with the original archive.
+An independent, evidence-first research project. Version 0.3 is a static website featuring the 128 publication entries found in the original index, theme filters, search, private browser-local research notes, and a ten-a-day review tracker. It is not affiliated with the original archive.
 
 ## Website
 Open `index.html` in a browser. For a public GitHub Pages deployment, go to Settings → Pages, choose Deploy from a branch, select main and /(root), and Save. The expected address is https://sleekice.github.io/mayday-mystery-crawler/ after Pages publishes.
@@ -28,3 +28,9 @@ White, ink black and solid gold, with muted red, green and blue theme accents. N
 - v0.1: initial working index and research interface.
 - v0.2: image gallery and private source-comment imports; crawler captures image metadata, comment candidates and source failures. Next: verify the live source and publication dates.
 - Future: translations, recurring symbols, evidence-graded hypotheses and knowledge graph.
+
+## Source-index milestone (v0.3)
+
+The original HTTP index returned 200 OK on December 17, 2026. `publications.json` contains the 128 original URLs and date labels (including the second December 5, 1990 entry and the latest December 6, 2026 publication). Three individual pages were fetched and parsed; other entries are index-only. No screenshot-derived metadata is used. The legacy page parser counts nonempty preformatted comment blocks, not unique contributors. Public comment excerpts are labeled; private raw extraction is kept outside Git.
+
+To reproduce the index locally: `python3 index_archive.py --fetch-index --output data/publications.json`. Alternatively pass a previously saved index HTML file. To parse an individual page HTML you have saved locally, pass `--page 81-may1=/path/to/page.html`; private JSON records are created under `data/comments/`. The website reads the curated public `publications.json` after deployment. Do not overwrite that public manifest with unreviewed raw content.
